@@ -41,7 +41,9 @@ def create_date_range(id, first_day, last_day, name="Date Range", size=4, as_row
             min_date_allowed=first_day,
             max_date_allowed=last_day,
             initial_visible_month=first_day,
-            end_date=last_day
+            end_date=last_day,
+            persistence=True,
+            persistence_type="session"
         ),
     ], md=size)
 
@@ -53,13 +55,28 @@ def create_date_range(id, first_day, last_day, name="Date Range", size=4, as_row
 
 def create_slider(id, min_value, max_value, value, increment=1, is_range=False):
     if is_range:
-        return dcc.RangeSlider(min_value, max_value, increment, value=value, id=id)
+        return dcc.RangeSlider(
+            min_value,
+            max_value,
+            increment,
+            value=value,
+            id=id,
+            persistence=True,
+            persistence_type="session"
+        )
 
-    return dcc.Slider(min_value, max_value, increment, value=value, id=id)
+    return dcc.Slider(min_value, max_value, increment, value=value, id=id, persistence=True, persistence_type="session")
 
 
 def create_dropdown(id, text, options=None, value=None, size=3, as_row=False):
-    dropdown = dcc.Dropdown(id=id, options=options, value=value, clearable=False) if options else dcc.Dropdown(id=id)
+    dropdown = dcc.Dropdown(
+        id=id,
+        options=options,
+        value=value,
+        clearable=False,
+        persistence=True,
+        persistence_type="session"
+    ) if options else dcc.Dropdown(id=id)
 
     col = dbc.Col([dbc.Label(text, className="fw-bold text-dark"), dropdown], md=size)
 
@@ -76,7 +93,9 @@ def create_single_day(id, min, max, name, size=4):
             min_date_allowed=min,
             max_date_allowed=max,
             initial_visible_month=max,
-            date=max
+            date=max,
+            persistence=True,
+            persistence_type="session"
         ),
     ], md=size)
 
@@ -84,7 +103,14 @@ def create_single_day(id, min, max, name, size=4):
 def create_number_input(id, name, value, size=4):
     return dbc.Col([
         dbc.Label(name, className="fw-bold text-dark"),
-        dcc.Input(id=id, value=value, type="number", min=1),
+        dcc.Input(
+            id=id,
+            value=value,
+            type="number",
+            min=1,
+            persistence=True,
+            persistence_type="session"
+        ),
     ], md=size)
 
 
@@ -146,7 +172,9 @@ def create_number_range(name, min_id, max_id, value_list, size=6):
                     max=value_list[1],
                     step=1,
                     value=value_list[0],
-                    placeholder="Min"
+                    placeholder="Min",
+                    persistence=True,
+                    persistence_type="session"
                 )
             ),
             dbc.Col(
@@ -157,7 +185,9 @@ def create_number_range(name, min_id, max_id, value_list, size=6):
                     max=value_list[1],
                     step=1,
                     value=value_list[1],
-                    placeholder="Max"
+                    placeholder="Max",
+                    persistence=True,
+                    persistence_type="session"
                 )
             )
         ], className="g-2")
@@ -166,8 +196,12 @@ def create_number_range(name, min_id, max_id, value_list, size=6):
 
 def create_password_input(id, label, placeholder):
     return dmc.PasswordInput(
-        id=id, label=label, placeholder=placeholder,
-        size="md", mb=20, n_submit=0,
+        id=id,
+        label=label,
+        placeholder=placeholder,
+        size="md",
+        mb=20,
+        n_submit=0,
         leftSection=DashIconify(icon="bi:shield-lock", width=20)
     )
 
