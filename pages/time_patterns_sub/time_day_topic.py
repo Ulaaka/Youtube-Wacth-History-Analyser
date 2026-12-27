@@ -4,7 +4,7 @@ from dash import html, dcc, callback, Output, Input, State
 
 from main.html_parser import category_mapping
 from utils.helpers import create_id_name, get_query
-from queries.duckdb.cache import user_cache
+from queries.cache import user_cache
 
 from visual import (
     create_table,

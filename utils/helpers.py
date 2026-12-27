@@ -6,7 +6,7 @@ from django.core.mail import EmailMessage
 from decouple import config
 from flask import session, current_app
 
-from queries.duckdb import QueryProcessorDuck
+from queries import QueryProcessorDuck
 from queries.query_connection import db
 
 def create_id_name(page_name):
@@ -57,7 +57,6 @@ def check_password_safety(password):
         return True
     else:
         return False
-
 
 def generate_random_digits(digits_size):
     """

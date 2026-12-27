@@ -14,7 +14,6 @@ class OverviewQueries:
         :return df: Filtered dataframe to the given args
         """
 
-
         df = self.history_table.copy()
         df = df[(df['time_stamp'].dt.year == year) & (df['time_stamp'].dt.month_name() == month)]
 

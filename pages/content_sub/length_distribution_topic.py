@@ -3,7 +3,7 @@ from dash import html, dcc, callback, Output, Input, State
 from main.html_parser import category_mapping
 from utils.helpers import create_id_name, get_query
 from visual import create_graph_card, style_graph
-from queries.duckdb.cache import user_cache
+from queries.cache import user_cache
 from visual import (
     create_table,
     create_horizontal_bar_graph,

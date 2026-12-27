@@ -6,7 +6,7 @@ from flask import session
 
 from visual import TABLE_STYLE, create_table, create_block
 from utils.helpers import get_query
-from queries.duckdb.cache import user_cache
+from queries.cache import user_cache
 
 dash.register_page(__name__, path="/", name="Home")
 

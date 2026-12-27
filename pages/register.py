@@ -5,7 +5,7 @@ from dash import  callback, Output, Input, State, no_update
 from werkzeug.security import generate_password_hash
 
 from queries.query_connection import db
-from queries.duckdb import userQueries
+from queries import userQueries
 from utils.helpers import check_email_validity, check_password_safety
 from visual import (
     create_button,

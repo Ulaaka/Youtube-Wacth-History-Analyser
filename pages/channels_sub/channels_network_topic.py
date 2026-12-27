@@ -6,7 +6,7 @@ import dash_mantine_components as dmc
 
 from utils.helpers import get_query
 from utils.helpers import create_id_name
-from queries.duckdb.cache import user_cache
+from queries.cache import user_cache
 from visual import (
     create_cluster_graph,
     create_dropdown,

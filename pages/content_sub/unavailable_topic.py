@@ -1,7 +1,7 @@
 from dash import Input, Output, State, callback, dash_table, dcc, html
 import dash_bootstrap_components as dbc
 from utils.helpers import create_id_name, get_query
-from queries.duckdb.cache import user_cache
+from queries.cache import user_cache
 
 from visual import (
     TABLE_STYLE,

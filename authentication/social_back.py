@@ -2,7 +2,7 @@
 import secrets, requests
 from decouple import config
 from flask import Blueprint, redirect, request, session
-from queries.duckdb import userQueries
+from queries import userQueries
 from queries.query_connection import db
 from dash_social_signin import (
     build_authorize_url,
