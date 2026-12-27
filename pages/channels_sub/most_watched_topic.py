@@ -1,7 +1,7 @@
 
 import dash_bootstrap_components as dbc
 from utils.helpers import get_query
-from dash import html, dcc, callback, Output, Input, State
+from dash import html, dcc, callback, Output, Input, State, MATCH
 from queries.cache import user_cache
 from visual import (
     create_table,
@@ -103,9 +103,9 @@ def pareto_result(*args):
     return fig_pareto, df_pareto
 
 @user_cache
-def build_most_watched(*args):
-    tree_map_graph, tree_map_df = tree_map_result(*args)
-    pareto_graph, _ = pareto_result(*args)
+def build_most_watched(slider, start_date, end_date):
+    tree_map_graph, tree_map_df = tree_map_result(slider, start_date, end_date)
+    pareto_graph, _ = pareto_result(slider, start_date, end_date)
     accordion = \
     [
         dbc.AccordionItem(
@@ -125,8 +125,8 @@ def build_most_watched(*args):
     Input(DATE_RANGE_ID, "end_date")
 )
 
-def update_table(*args):
-    return build_most_watched(*args)
+def update_table_initial(slider, start_date, end_date):
+    return build_most_watched(slider, start_date, end_date)
 
 @callback(
     Output(DOWNLOAD_ID, "data"),
