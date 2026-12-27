@@ -227,7 +227,7 @@
   @media (prefers-reduced-motion:reduce) {
     *,*::before,*::after { transition-duration:.01ms!important; animation-duration:.01ms!important; }
   }
-  
+
   html:root { --Dash-Fill-Interactive-Strong:var(--accent); }
   html:root[data-theme="dark"] {
     color-scheme:dark;
