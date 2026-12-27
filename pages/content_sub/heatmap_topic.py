@@ -2,6 +2,7 @@ import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dcc, html
 from main.html_parser import category_mapping
 from utils.helpers import create_id_name, get_query
+from queries.duckdb.cache import user_cache
 
 from visual import (
     create_accordion,
@@ -12,7 +13,6 @@ from visual import (
     create_calendar_heatmap_graph,
     create_table
 )
-
 
 PAGE_NAME = "heatmap"
 name_dict = create_id_name(page_name=PAGE_NAME)
@@ -75,6 +75,33 @@ def heatmap_layout():
     ])
 
 
+@user_cache
+def heatmap_result(year, video_category, video_type):
+    df = get_query().calendar_heatmap_generic(
+        year=year,
+        video_category=video_category,
+        video_type=video_type,
+    )
+    figure = create_calendar_heatmap_graph(df, "Date", "Total Count")
+    return figure, df
+
+
+@user_cache
+def build_heat_map(video_category, video_type, year):
+    video_category = None if video_category == "All" else video_category
+    video_type = None if video_type == "All" else video_type.lower()
+    year = None if year == "All" else year
+
+    figure, df = heatmap_result(year, video_category, video_type)
+    accordion = \
+    [
+        dbc.AccordionItem(
+            create_table(df.copy()),
+            title="Show data"
+        )
+    ]
+    return figure, accordion
+
 @callback(
     Output(GRAPH_ID, "figure"),
     Output(ACCORDION_ID, "children"),
@@ -83,25 +110,7 @@ def heatmap_layout():
     Input(YEAR_ID, "value")
 )
 def update_graph(video_category, video_type, year):
-    video_category = None if video_category == "All" else video_category
-    video_type = None if video_type == "All" else video_type.lower()
-    year = None if year == "All" else year
-
-    df = get_query().calendar_heatmap_generic(
-        year=year,
-        video_category=video_category,
-        video_type=video_type,
-    )
-
-    figure = create_calendar_heatmap_graph(df, "Date", "Total Count")
-
-    return figure, [
-        dbc.AccordionItem(
-            create_table(df),
-            title="Show data"
-        )
-    ]
-
+    return build_heat_map(video_category, video_type, year)
 
 @callback(
     Output(DOWNLOAD_ID, "data"),
@@ -116,11 +125,7 @@ def download_heatmap_csv(_, video_category, video_type, year):
     video_type = None if video_type == "All" else video_type.lower()
     year = None if year == "All" else year
 
-    df = get_query().calendar_heatmap_generic(
-        year=year,
-        video_category=video_category,
-        video_type=video_type
-    )
+    _, df = heatmap_result(year, video_category, video_type)
 
     return dcc.send_data_frame(
         df.to_csv,
