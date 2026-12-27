@@ -92,7 +92,6 @@ def build_weeks_trend(limit, chosen):
         )
     ]
 
-
 @callback(
     Output(GRAPH_ID, "figure"),
     Output(ACCORDION_ID, "children"),
