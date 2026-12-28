@@ -223,3 +223,18 @@ class VideoQueries:
     def max_video_length(self):
         df = self.history_table.copy()
         return df["video_length"].max()
+
+    def content_network(self, video_type=None):
+        df = self.create_session_groups(self.history_table.copy())
+        if video_type:
+            df = df[df["video_type"] == video_type]
+
+        pairs = list(zip(df["video_name"], df["video_url"]))
+        counts = {}
+        for grp, idx in df.groupby("group").groups.items():
+            seq = [pairs[i] for i in df.index.get_indexer(idx)]
+            dedup = [x for i, x in enumerate(seq) if i == 0 or x != seq[i - 1]]
+            for a, b in zip(dedup, dedup[1:]):
+                counts[(a, b)] = counts.get((a, b), 0) + 1
+
+        return {k: v for k, v in counts.items() if v > 2}
