@@ -90,23 +90,22 @@ def build_weekend_weekday(start_date, end_date, category_or_type):
     df_main = df_main.copy()
     df_comp = df_comp.copy()
 
-    figure_main = create_dot_graph(
+    figure_main = style_graph(create_dot_graph(
         df=df_main,
         label=category_or_type,
         series=["Weekday Average", "Weekend Average"],
         names=["Weekday", "Weekend"],
         sort_by="Weekend Average",
         log=False
-    )
+    ), height=450)
 
-    figure_comp = create_pie_graph(
+    figure_comp = style_graph(create_pie_graph(
         df_comp,
         value_col="count",
         name_col="sign",
         title="Composition of greater day type"
-    )
-    figure_main = style_graph(figure_main, height=450)
-    figure_comp = style_graph(figure_comp, height=450)
+    ), height=450)
+
     stats = [
         create_block(value=avg, label="AVERAGE Video Difference"),
         create_stats_card(role="max", entry=max),
@@ -116,7 +115,6 @@ def build_weekend_weekday(start_date, end_date, category_or_type):
     return figure_main, figure_comp, stats, [
         dbc.AccordionItem(create_table(table_df=df_main), title="Show Table")
     ]
-
 
 @callback(
     Output(MAIN_GRAPH_ID, "figure"),
