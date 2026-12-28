@@ -99,7 +99,6 @@ def weeks_trend_result(chosen, limit):
 @user_cache
 def build_weeks_trend(limit, chosen):
     main_df, composition_df, ranking_df, df_total, df_avg = weeks_trend_result(chosen, limit)
-    main_df = main_df.copy()
 
     figure_main = style_graph(create_stacked_bar_graph(
         main_df,
@@ -117,7 +116,7 @@ def build_weeks_trend(limit, chosen):
             chosen,
             "Rank",
             highlight=composition_df[chosen].head(5).tolist()
-        ), height=450
+        ), height=max(340, 30 * main_df[chosen].nunique())
     )
 
     figure_composition = style_graph(
@@ -149,8 +148,7 @@ def build_weeks_trend(limit, chosen):
         )
     ]
 
-    return (figure_main, figure_bump, figure_composition, figure_ranking, accordion, stats,
-            f"{chosen} rank changes by week", f"By {chosen.lower()}")
+    return figure_main, figure_bump, figure_composition, figure_ranking, accordion, stats, f"{chosen} rank changes by week", f"By {chosen.lower()}"
 
 
 @callback(

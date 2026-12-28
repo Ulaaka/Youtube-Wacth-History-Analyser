@@ -107,7 +107,7 @@ def build_years_trend(chosen):
             chosen,
             "Rank",
             highlight=composition_df[chosen].head(5).tolist()
-        ), height=450
+        ), height=max(340, 30 * main_df[chosen].nunique())
     )
 
     figure_composition = style_graph(

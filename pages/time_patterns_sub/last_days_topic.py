@@ -100,7 +100,6 @@ def last_days_result(chosen, limit):
 def build_last_days(limit, chosen):
     main_df, composition_df, ranking_df, df_total, df_avg = last_days_result(chosen, limit)
     main_df = main_df.copy()
-    print("limit:", limit, "| dates:", main_df["Date"].nunique())
 
     figure_main = style_graph(create_stacked_bar_graph(
         main_df,
@@ -118,7 +117,7 @@ def build_last_days(limit, chosen):
             chosen,
             "Rank",
             highlight=composition_df[chosen].head(5).tolist()
-        ), height=450
+        ), height=max(340, 30 * main_df[chosen].nunique())
     )
 
     figure_composition = style_graph(

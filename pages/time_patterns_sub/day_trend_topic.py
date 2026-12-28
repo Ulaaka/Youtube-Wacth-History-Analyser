@@ -90,8 +90,7 @@ def build_day_trend(day, category_or_type, search):
 
     figure = create_line_graph(
         graph_df=graph_df,
-        chosen=category_or_type,
-        title=f"Activity counts by hour on {day}"
+        chosen=category_or_type
     )
 
     scroll = create_timeline_videos(
