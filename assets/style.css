@@ -14,6 +14,18 @@
     --bs-link-hover-color:#0550b3; --bs-body-color:var(--text); --bs-body-bg:var(--page-bg);
     --bs-border-color:var(--border); --bs-border-radius:6px;
     --side-w:240px; --gutter:24px; --ease:.25s cubic-bezier(.4,0,.2,1);
+  
+    --chart-font: Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --neutral-line: rgb(100 116 139 / .35);
+    --timeline-centre: #dee2e6;
+  
+    --chart-text: var(--text);
+    --chart-muted: var(--muted);
+    --chart-grid: var(--grid);
+    --chart-surface: var(--card-bg);
+    --chart-empty: var(--tint);
+    --chart-neutral: var(--hover);
+    --chart-hover-border: var(--border);
   }
   :root[data-theme="dark"] {
     --page-bg:#0c111b; --card-bg:#151c29; --text:#e6edf5; --muted:#9aa6b8; --border:#27324a; --control-border:#64718a;
@@ -24,15 +36,16 @@
     --side-bg:#111722; --side-pop:#1c2536; --side-muted:#9aa9c2;
     --bs-body-color:var(--text); --bs-body-bg:var(--page-bg); --bs-border-color:var(--border);
     --bs-link-color:#6ea8fe; --bs-link-color-rgb:110,168,254; --bs-link-hover-color:#9cc4ff;
+    --timeline-centre: #27324a;
   }
-  
+
   body { background:var(--page-bg); color:var(--text); -webkit-font-smoothing:antialiased;
     font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif; }
   h1,h2,h3,h4,h5,h6 { color:var(--text); font-weight:500; letter-spacing:0; }
   .text-muted { color:var(--muted)!important; }
   .text-dark { color:var(--text)!important; }
   .bg-white,.bg-light { background:var(--card-bg)!important; }
-  
+
   /* Sidebar */
   .sidebar { position:fixed; inset:0 auto 0 0; width:240px; padding:12px 0; overflow-y:auto; z-index:1000;
     display:flex; flex-direction:column; background:var(--side-bg); border-right:1px solid var(--border); }
@@ -227,7 +240,7 @@
   @media (prefers-reduced-motion:reduce) {
     *,*::before,*::after { transition-duration:.01ms!important; animation-duration:.01ms!important; }
   }
-
+  
   html:root { --Dash-Fill-Interactive-Strong:var(--accent); }
   html:root[data-theme="dark"] {
     color-scheme:dark;
