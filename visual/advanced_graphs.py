@@ -46,7 +46,7 @@ def create_bump_graph(df, x, entity, rank, top_n=16, highlight=(), spline=True):
     return fig
 
 
-def create_tree_map_graph(df, constant, layer_list, value, color, hover_value=None):
+def create_tree_map_graph(df, constant, layer_list, value, color, hover_value=None, custom_col = None):
     t = CHART_THEME
     scale = [[0, CHART_COLORS[4]], [0.5, t["neutral"]], [1, CHART_COLORS[0]]]
     fig = px.treemap(
@@ -59,6 +59,7 @@ def create_tree_map_graph(df, constant, layer_list, value, color, hover_value=No
         marker=dict(cornerradius=0, line=dict(width=0)),
         tiling=dict(pad=3),
         root_color="rgba(0,0,0,0)",
+        customdata  = df[[custom_col]].values if custom_col else None
     )
     return polish_graph(fig, grid=None, margin=dict(t=48, l=8, r=8, b=8))
 
