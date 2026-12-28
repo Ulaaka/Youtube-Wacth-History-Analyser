@@ -1,5 +1,5 @@
 import dash_bootstrap_components as dbc
-from dash import Input, Output, State, callback, dcc, html
+from dash import Input, Output, State, callback, dcc, html, clientside_callback
 from main.html_parser import category_mapping
 from utils.helpers import create_id_name, get_query
 from queries.cache import user_cache
@@ -96,7 +96,7 @@ def most_watched_videos_result(value, start_date, end_date, video_category, vide
 def build_most_watched_videos(value, start_date, end_date, video_category, video_type):
     df = most_watched_videos_result(value, start_date, end_date, video_category, video_type)
 
-    figure = create_horizontal_bar_graph(df, x="Total Watch", y="Name")
+    figure = create_horizontal_bar_graph(df, x="Total Watch", y="Name", custom_data="URL")
     accordion = \
     [
         dbc.AccordionItem(
@@ -143,3 +143,18 @@ def download_most_watched_content_csv(_, value, start_date, end_date, video_cate
         f"most_watched_content_{start_date}_to_{end_date}.csv",
         index=False
     )
+
+clientside_callback(
+    """
+    function(clickData) {
+        const url = clickData?.points?.[0]?.customdata;
+        if (url) {
+            window.open(url, "_blank", "noopener");
+        }
+        return null;
+    }
+    """,
+    Output(GRAPH_ID, "clickData"),
+    Input(GRAPH_ID, "clickData"),
+    prevent_initial_call=True
+)
