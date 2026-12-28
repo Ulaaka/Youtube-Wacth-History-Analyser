@@ -8,7 +8,7 @@ from utils.helpers import week_and_day
 from .theme import CHART_COLORS, CHART_THEME, MONTHS, NETWORKS_STYLE, NEUTRAL_LINE, SEQUENTIAL, COLOR_MAP, polish_graph
 
 
-def create_bump_graph(df, x, entity, rank, top_n=10, highlight=(), spline=True):
+def create_bump_graph(df, x, entity, rank, top_n=16, highlight=(), spline=True):
     t = CHART_THEME
     unique_highlight = list(dict.fromkeys(highlight))
     colors = {e: COLOR_MAP.get(e, CHART_COLORS[i % len(CHART_COLORS)]) for i, e in enumerate(unique_highlight)}
