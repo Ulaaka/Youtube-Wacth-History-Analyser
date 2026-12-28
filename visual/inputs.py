@@ -8,11 +8,9 @@ def create_button(
         id, label="Download CSV ⤓", md=2,
         col_class="ms-auto text-end", as_row=True, disabled=False,
         full_width=True, color=None, variant=None,
-        leftSection=None, google_icon=False,
+        leftSection=None,
         className="login-button", **kwargs
     ):
-    if google_icon and leftSection is None:
-        leftSection = html.I(className="fab fa-google me-2")
 
     button = dmc.Button(
         label,
