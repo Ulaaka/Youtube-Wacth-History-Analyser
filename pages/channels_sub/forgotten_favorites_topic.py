@@ -1,6 +1,6 @@
 
 import dash_bootstrap_components as dbc
-from dash import html, dcc, callback, Output, Input, State
+from dash import html, dcc, callback, Output, Input, State, clientside_callback
 from utils.helpers import get_query
 from queries.cache import user_cache
 from visual import (
@@ -74,7 +74,8 @@ def forgotten_favorites_result(value, start_date, end_date):
         x_axis="Since Last Watched",
         y_axis="Total Watch",
         size_value="Neglect Score",
-        hover_value="Channel Name"
+        hover_value="Channel Name",
+        custom_data="URL"
     )
 
     return figure, df
@@ -82,6 +83,7 @@ def forgotten_favorites_result(value, start_date, end_date):
 @user_cache
 def build_forgotten_favorites(value, start_date, end_date):
     fig, df = forgotten_favorites_result(value, start_date, end_date)
+
     accordion = \
     [
         dbc.AccordionItem(
@@ -117,3 +119,19 @@ def download_forgotten_csv(_, value, start_date, end_date):
         f"forgotten_favorites_{start_date}_to_{end_date}.csv",
         index=False
     )
+
+
+clientside_callback(
+    """
+    function(clickData) {
+        const url = clickData?.points?.[0]?.customdata;
+        if (url) {
+            window.open(url, "_blank", "noopener");
+        }
+        return null;
+    }
+    """,
+    Output(GRAPH_ID, "clickData"),
+    Input(GRAPH_ID, "clickData"),
+    prevent_initial_call=True
+)
