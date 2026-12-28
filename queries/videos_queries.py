@@ -223,3 +223,31 @@ class VideoQueries:
     def max_video_length(self):
         df = self.history_table.copy()
         return df["video_length"].max()
+
+    def content_network(self, video_type=None):
+        """
+        Finds pairs of videos often watched one after the other
+        :return dict: {((name_a, url_a), (name_b, url_b)): count}
+        """
+        MIN_EDGE = 2
+        cols = ["video_name", "video_url"]
+        next_cols = ["next_name", "next_url"]
+
+        df = self.create_session_groups(self.history_table.copy())
+
+        if video_type:
+            df = df[df["video_type"] == video_type]
+
+        df[next_cols] = df.groupby("group")[cols].shift(-1)
+
+        df = df.dropna(subset=cols + next_cols)
+
+        df = df[(df["video_name"] != df["next_name"]) | (df["video_url"] != df["next_url"])]
+
+        counts = df.value_counts(cols + next_cols)
+        counts = counts[counts > MIN_EDGE]
+
+        return {
+            ((name_a, url_a), (name_b, url_b)): int(count)
+            for (name_a, url_a, name_b, url_b), count in counts.items()
+        }

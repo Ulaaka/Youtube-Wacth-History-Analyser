@@ -1,6 +1,6 @@
 import plotly.express as px
 import dash_bootstrap_components as dbc
-
+from main.html_parser import category_mapping
 _CELL = {"backgroundColor": "var(--card)", "color": "var(--text)"}
 
 TABLE_STYLE = dict(
@@ -86,6 +86,23 @@ SEQUENTIAL = (
     [[0, "#2F3354"], [1, "#818CF8"]] if DARK else [[0, "#CBD7FF"], [1, "#3B5BDB"]]
 )
 
+
+CATEGORY_COLORS = [
+    "#3B6FD8", "#2BB3A3", "#7C6CE0", "#38BDF8", "#1E4E8C",
+    "#5EEAD4", "#A78BFA", "#0E7490", "#93C5FD", "#4F46E5",
+    "#14806F", "#C4B5FD", "#0284C7", "#67E8F9", "#6D4AAE",
+    "#3F8F9F", "#818CF8", "#99D6C9", "#52708F", "#8FA8FF",
+]
+
+TYPE_COLORS = {"video": "#3B6FD8", "reel": "#2BB3A3", "unavailable": "#64748B"}
+COLOR_MAP = {
+    name: CATEGORY_COLORS[i % len(CATEGORY_COLORS)]
+    for i, name in enumerate(sorted(set(category_mapping.values())))
+}
+
+for name, color in TYPE_COLORS.items():
+    COLOR_MAP[name] = color
+    COLOR_MAP[name.capitalize()] = color
 
 def polish_graph(fig, grid="y", show_legend=True, legend_title="", **layout):
     t = CHART_THEME

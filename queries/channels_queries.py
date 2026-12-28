@@ -174,30 +174,28 @@ class ChannelQueries:
         df = df.sort_values([month_or_year, "Rank"]).reset_index(drop=True)
         return df, channels_top
 
-    def channels_network(self):
-        """
-        Finds clusters of channels connected to each other based on user's watch pattern
-        :return dict: Containing pair of channels with corresponding visit number counts
-        """
 
-        score_board = dict()
-
+    def channel_network(self):
+        """
+        Finds pairs of channels often watched one after the other
+        :return dict: {((name_a, url_a), (name_b, url_b)): count}
+        """
         MIN_EDGE = 2
+        cols = ["channel_name", "channel_url"]
+        next_cols = ["next_name", "next_url"]
 
         df = self.create_session_groups(self.history_table.copy())
 
-        df = df[(df["channel_name"] != df["channel_name"].shift()) | (df["group"] != df["group"].shift())]
-        result = df.groupby("group", as_index = False)["channel_name"].agg(list)
-        result = result["channel_name"].to_list()
+        df[next_cols] = df.groupby("group")[cols].shift(-1)
 
-        for sub_list in result:
-            for index in range(len(sub_list) - 1):
-                temp = (sub_list[index], sub_list[index + 1])
-                if temp not in score_board:
-                    score_board[temp] = 1
-                else:
-                    score_board[temp] += 1
+        df = df.dropna(subset=cols + next_cols)
 
+        df = df[(df["channel_name"] != df["next_name"]) | (df["channel_url"] != df["next_url"])]
 
-        filtered = {k: v for k, v in score_board.items() if v > MIN_EDGE}
-        return filtered
+        counts = df.value_counts(cols + next_cols)
+        counts = counts[counts > MIN_EDGE]
+
+        return {
+            ((name_a, url_a), (name_b, url_b)): int(count)
+            for (name_a, url_a, name_b, url_b), count in counts.items()
+        }
