@@ -5,13 +5,13 @@ import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from utils.helpers import week_and_day
-from .theme import CHART_COLORS, CHART_THEME, MONTHS, NETWORKS_STYLE, NEUTRAL_LINE, SEQUENTIAL, polish_graph
+from .theme import CHART_COLORS, CHART_THEME, MONTHS, NETWORKS_STYLE, NEUTRAL_LINE, SEQUENTIAL, COLOR_MAP, polish_graph
 
 
 def create_bump_graph(df, x, entity, rank, top_n=10, highlight=(), spline=True):
     t = CHART_THEME
     unique_highlight = list(dict.fromkeys(highlight))
-    colors = {e: CHART_COLORS[i % len(CHART_COLORS)] for i, e in enumerate(unique_highlight)}
+    colors = {e: COLOR_MAP.get(e, CHART_COLORS[i % len(CHART_COLORS)]) for i, e in enumerate(unique_highlight)}
     present = set(df[x].dropna())
     if isinstance(df[x].dtype, pd.CategoricalDtype):
         xs = [v for v in df[x].cat.categories if v in present]
@@ -88,7 +88,9 @@ def create_clock_graph(df):
 
 def create_streaks_graph(graph_df, x_start, x_end, y_axis, chosen):
     figure = px.timeline(
-        graph_df, x_start=x_start, x_end=x_end, y=y_axis, color=chosen,
+        graph_df, x_start=x_start, x_end=x_end,
+        y=y_axis, color=chosen,
+        color_discrete_map=COLOR_MAP,
         color_continuous_scale=SEQUENTIAL,
         color_discrete_sequence=CHART_COLORS,
     )

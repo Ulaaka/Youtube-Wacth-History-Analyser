@@ -3,7 +3,7 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
-from .theme import CHART_COLORS, CHART_THEME, NEUTRAL_LINE, polish_graph
+from .theme import CHART_COLORS, CHART_THEME, NEUTRAL_LINE, COLOR_MAP, polish_graph
 
 
 def create_horizontal_bar_graph(df, x, y, **kw):
@@ -39,12 +39,17 @@ def create_horizontal_bar_graph(df, x, y, **kw):
             font=dict(size=11, color=t["text"]),
             showarrow=False,
         )
+    if "color" not in kw and d[y].isin(list(COLOR_MAP)).all():
+        fig.update_traces(marker_color=[COLOR_MAP[v] for v in d[y]])
+
     return fig
 
 
 def create_grouped_bar_graph(graph_df, x_axis, y_axis, chosen):
     figure = px.bar(
-        graph_df, x=x_axis, y=y_axis, color=chosen, barmode="group",
+        graph_df, x=x_axis, y=y_axis,
+        color=chosen, barmode="group",
+        color_discrete_map=COLOR_MAP,
         color_discrete_sequence=CHART_COLORS,
     )
     figure.update_traces(marker_cornerradius=0, marker_line_width=0)
@@ -60,6 +65,7 @@ def create_line_graph(graph_df, chosen, title=None):
         markers=True,
         title=title,
         line_shape="spline",
+        color_discrete_map=COLOR_MAP,
         color_discrete_sequence=CHART_COLORS,
         labels={"Hour": "Hour", "value": "Count", "variable": chosen},
     )
@@ -89,6 +95,7 @@ def create_stacked_bar_graph(graph_df, chosen, x_axis, y_axis, hover, generic = 
         title=title,
         barmode='stack',
         hover_data=hover,
+        color_discrete_map=COLOR_MAP,
         color_discrete_sequence=CHART_COLORS,
         category_orders={x_axis: sorted(graph_df[order].unique())}
     )
@@ -139,9 +146,11 @@ def create_pie_graph(graph_df, value_col, name_col, title=None):
     figure = px.pie(
         graph_df,
         values=value_col,
-        names=name_col,
         hole=0.50,
         title=title,
+        names=name_col,
+        color=name_col,
+        color_discrete_map=COLOR_MAP,
         color_discrete_sequence=CHART_COLORS,
     )
 
