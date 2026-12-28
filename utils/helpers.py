@@ -5,7 +5,6 @@ from django.template.loader import render_to_string
 from django.core.mail import EmailMessage
 from decouple import config
 from flask import session, current_app
-
 from queries import QueryProcessorDuck
 from queries.query_connection import db
 
