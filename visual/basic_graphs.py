@@ -132,29 +132,61 @@ def create_pareto_graph(df, x_axis, y_axis_bar, y_axis_line):
 
 def create_pie_graph(graph_df, value_col, name_col, title=None):
     t = CHART_THEME
+
+    category_count = len(graph_df)
+    height = max(450, min(650, 350 + category_count * 12))
+
     figure = px.pie(
-        graph_df, values=value_col, names=name_col, hole=0.55, title=title,
+        graph_df,
+        values=value_col,
+        names=name_col,
+        hole=0.50,
+        title=title,
         color_discrete_sequence=CHART_COLORS,
     )
+
     figure.update_traces(
-        textposition="outside", textinfo="percent",
-        textfont=dict(size=12, color=t["text"]),
+        textposition="inside",
+        textinfo="percent",
+        textfont=dict(size=11, color="#FFFFFF"),
         marker=dict(line=dict(color=t["surface"], width=2)),
         hovertemplate="<b>%{label}</b><br>%{value:,} (%{percent})<extra></extra>",
     )
+
     if graph_df.empty:
         figure.add_annotation(
             text="No data for the selected filters",
-            x=0.5, y=0.5, xref="paper", yref="paper",
-            showarrow=False, font=dict(size=13, color=t["muted"]),
+            x=0.5, y=0.5,
+            xref="paper", yref="paper",
+            showarrow=False,
+            font=dict(size=13, color=t["muted"]),
         )
+
     polish_graph(
-        figure, grid=None,
-        legend=dict(orientation="v", x=1.02, y=0.5, yanchor="middle", font=dict(size=11)),
-        margin=dict(t=56, b=40, l=40, r=24),
+        figure,
+        grid=None,
+        legend=dict(
+            orientation="h",
+            yanchor="top",
+            y=-0.12,
+            xanchor="center",
+            x=0.5,
+            font=dict(size=11),
+            entrywidth=0.18,
+            entrywidthmode="fraction",
+        ),
+        margin=dict(t=80, b=40, l=40, r=160),
+    )
+
+    figure.update_layout(
+        height=height,
+        title=dict(
+            font=dict(size=17, color=t["text"]),
+            x=0.02,
+            xanchor="left",
+        ),
     )
     return figure
-
 
 def scatter_graph(graph_df, x_axis, y_axis, size_value, hover_value=None):
     figure = px.scatter(

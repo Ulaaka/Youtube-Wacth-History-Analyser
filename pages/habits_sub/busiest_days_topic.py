@@ -80,7 +80,6 @@ def busiest_days_layout():
             dbc.Row([date_range, show_by_dropdown, weekday_dropdown])
         ]
     )
-
     graphs = \
         [
             create_graph_card("Busiest days", MAIN_GRAPH_ID, 12),
@@ -118,10 +117,6 @@ def build_busiest_days(limit, start_date, end_date, chosen, weekday):
     weekday = None if weekday == "All" else weekday
 
     df_main, df_weekday, df_selected, df_total, df_avg = busiest_days_result(chosen, limit, start_date, end_date, weekday)
-    df_main = df_main.copy()
-    df_weekday = df_weekday.copy()
-    df_selected = df_selected.copy()
-
     figure_main = style_graph(create_stacked_bar_graph(
         df_main,
         chosen,
@@ -152,11 +147,13 @@ def build_busiest_days(limit, start_date, end_date, chosen, weekday):
     weekday_style = {"display": "none"} if weekday else {}
     category_width = 12 if weekday else 7
 
+    accordion = [dbc.AccordionItem(create_table(table_df=df_main), title="Show Table")]
+
     return (
         figure_main,
         figure_weekday,
         figure_selected,
-        [dbc.AccordionItem(create_table(table_df=df_main), title="Show Table")],
+        accordion,
         stats,
         weekday_style,
         category_width,

@@ -13,9 +13,12 @@ from visual import (
     create_dropdown,
     create_slider,
     create_filter_details,
-    create_table
+    create_table,
+    create_graph_card,
+    create_pie_graph,
+    create_horizontal_bar_graph,
+    style_graph
 )
-
 
 PAGE_NAME = "weeks_trend"
 name_dict = create_id_name(page_name=PAGE_NAME)
@@ -26,8 +29,11 @@ DOWNLOAD_BUTTON_ID = name_dict["download_button"]
 
 SLIDER_ID = f"{PAGE_NAME}_slider"
 SHOW_BY_ID = f"{PAGE_NAME}_show_by"
-GRAPH_ID = f"{PAGE_NAME}_graph"
+MAIN_GRAPH_ID = f"{PAGE_NAME}_graph_main"
+COMPOSITION_GRAPH_ID = f"{PAGE_NAME}_graph_composition"
+RANKING_GRAPH_ID =  f"{PAGE_NAME}_graph_ranking"
 
+COMPOSITION_TITLE_ID = f"{PAGE_NAME}_composition_title"
 
 def weeks_trend_layout():
     card_page = create_card("Watch Activity For Each Selected Week")
@@ -51,12 +57,20 @@ def weeks_trend_layout():
             show_by_dropdown
         ]
     )
+
+    graphs = \
+        [
+            create_graph_card("Busiest days", MAIN_GRAPH_ID, 12),
+            create_graph_card("By category", COMPOSITION_GRAPH_ID, 7, title_id=COMPOSITION_TITLE_ID),
+            create_graph_card("Ranked by week", RANKING_GRAPH_ID,5),
+        ]
+
     return html.Div([
         card_page,
         html.Br(),
         details,
         html.Br(),
-        dcc.Graph(id=GRAPH_ID),
+        dbc.Row(graphs, className="g-3 mb-4"),
         html.Br(),
         download_button,
         accordion,
@@ -71,30 +85,52 @@ def weeks_trend_result(chosen, limit):
         limit=limit
     )
 
-
 @user_cache
 def build_weeks_trend(limit, chosen):
-    df = weeks_trend_result(chosen, limit)
-    df = df.copy()
+    main_df, composition_df, ranking_df = weeks_trend_result(chosen, limit)
+    main_df = main_df.copy()
 
-    figure = create_stacked_bar_graph(
-        df,
+    figure_main = style_graph(create_stacked_bar_graph(
+        main_df,
         chosen,
         x_axis="Week",
         y_axis="Sub Count",
         hover="Total Count"
+        ), height=380
     )
 
-    return figure, [
+    figure_composition = style_graph(
+        create_pie_graph(
+            composition_df,
+            'Total Count',
+            chosen
+        ), height=340
+    )
+
+    figure_ranking = style_graph(
+        create_horizontal_bar_graph(
+            ranking_df,
+            "Total Count",
+            "Week"
+        ), height=340
+    )
+
+    accordion =  \
+    [
         dbc.AccordionItem(
-            create_table(table_df=df),
+            create_table(table_df=main_df),
             title="Show Table"
         )
     ]
 
+    return figure_main, figure_composition, figure_ranking, accordion, f"By {chosen.lower()}"
+
 @callback(
-    Output(GRAPH_ID, "figure"),
+    Output(MAIN_GRAPH_ID, "figure"),
+    Output(COMPOSITION_GRAPH_ID, "figure"),
+    Output(RANKING_GRAPH_ID, "figure"),
     Output(ACCORDION_ID, "children"),
+    Output(COMPOSITION_TITLE_ID, "children"),
     Input(SLIDER_ID, "value"),
     Input(SHOW_BY_ID, "value")
 )
@@ -110,10 +146,10 @@ def update_graph(limit, chosen):
     prevent_initial_call=True
 )
 def download_week_trend_csv(_, limit, chosen):
-    df = weeks_trend_result(chosen, limit)
+    main_df, _, _= weeks_trend_result(chosen, limit)
 
     return dcc.send_data_frame(
-        df.to_csv,
+        main_df.to_csv,
         f"week_trend_{limit}_weeks.csv",
         index=False
     )

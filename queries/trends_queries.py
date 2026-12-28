@@ -83,26 +83,34 @@ class TrendQueries:
         df['time_stamp'] = df['time_stamp'].dt.normalize()
 
         df['first_day'] = df['time_stamp'] - df['time_stamp'].dt.weekday * pd.Timedelta(days=1)
-        df['combined'] = df['first_day'].astype(str) + ' - ' +(df['first_day'] + pd.Timedelta(days=6)).astype(str)
+        df['Week'] = df['first_day'].astype(str) + ' - ' +(df['first_day'] + pd.Timedelta(days=6)).astype(str)
 
         df['ranked'] = df['first_day'].rank(method = 'dense', ascending = False)
 
         df = df[df['ranked'] <= limit]
-        daily = df.groupby(['combined', chosen]).size().reset_index(name="type_count")
 
-        daily["total_count"] = daily.groupby(['combined'])['type_count'].transform('sum')
+        daily = df.groupby(['Week', chosen]).size().reset_index(name="type_count")
 
+        daily["total_count"] = daily.groupby(['Week'])['type_count'].transform('sum')
 
-        result = daily.sort_values(["combined", "total_count", "type_count"])\
+        # week trend
+        main_result = daily.sort_values(["Week", "total_count", "type_count"])\
                     .rename(columns={
-                        "combined": "Week",
                         chosen: category_or_type,
                         "type_count": "Sub Count",
                         "total_count": "Total Count"
                     })\
                     .reset_index(drop=True)
 
-        return result
+        category_or_type_result = df.groupby(chosen, as_index = False).size()\
+                    .rename(columns = {chosen : category_or_type, 'size' : 'Total Count'})\
+                    .sort_values('Total Count', ascending = False)
+
+        ranking_result  =  df.groupby("Week", as_index = False).size()\
+                    .rename(columns = {'size' : 'Total Count'})\
+                    .sort_values('Total Count', ascending = False)
+
+        return main_result, category_or_type_result, ranking_result
 
     def monthly_trend_updated(self, category_or_type, limit = 4):
         """
