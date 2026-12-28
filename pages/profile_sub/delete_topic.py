@@ -17,7 +17,7 @@ from visual import (
 def delete_layout():
     return html.Div([
         dmc.Text("Delete profile", size="xl", fw=700, mb=8),
-        dmc.Text("This will result in permanent deletion of your profile and data",
+        dmc.Text("This will result in a permanent deletion of your profile and data",
                  c="dimmed", mb=20),
         create_password_input("delete_password", "Current Password",
                        "Enter your current password"),

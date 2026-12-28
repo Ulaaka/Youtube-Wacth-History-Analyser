@@ -37,8 +37,8 @@ def email_layout():
 
     return html.Div([
         dmc.Text("Change email", size="xl", fw=700, mb=15),
-        dmc.Text(user["email"] if user else "", id="email", size="sm",
-                 c="dimmed", mb=10),
+        dmc.Text(f" Current Email : {user["email"]}", id="email", size="m", mb=10),
+        html.Br(),
         create_text_input("new_email", "New Email", "Enter your new email"),
         create_password_input("email_password", "Current Password",
                        "Enter your current password"),
