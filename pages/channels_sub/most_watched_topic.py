@@ -1,7 +1,7 @@
 
 import dash_bootstrap_components as dbc
 from utils.helpers import get_query
-from dash import html, dcc, callback, Output, Input, State, MATCH
+from dash import html, dcc, callback, Output, Input, State, clientside_callback
 from queries.cache import user_cache
 from visual import (
     create_table,
@@ -79,7 +79,8 @@ def tree_map_result(value, start_date, end_date):
         constant="Channels",
         layer_list=["Channel Name", "Type"],
         value="Total Watch",
-        color="Total Watch"
+        color="Total Watch",
+        custom_col="URL"
     )
 
     return fig_tree_map, df_tree_map
@@ -97,7 +98,8 @@ def pareto_result(*args):
         df_pareto,
         x_axis="Channel Name",
         y_axis_bar="Total Watch",
-        y_axis_line="cum_pct"
+        y_axis_line="cum_pct",
+        custom_col="URL"
     )
 
     return fig_pareto, df_pareto
@@ -144,3 +146,18 @@ def download_most_watched_channels_csv(_, value, start_date, end_date):
         f"most_watched_channels_{start_date}_to_{end_date}.csv",
         index=False
     )
+
+clientside_callback(
+    """
+    function(clickData) {
+        const url = clickData?.points?.[0]?.customdata;
+        if (url) {
+            window.open(url, "_blank", "noopener");
+        }
+        return null;
+    }
+    """,
+    Output(GRAPH_ID, "clickData"),
+    Input(GRAPH_ID, "clickData"),
+    prevent_initial_call=True
+)
