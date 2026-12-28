@@ -9,7 +9,7 @@ class TrendQueries:
         Finds the trend for the 7 days
         :param category_or_type: Defines whether to show the graph in terms of categories or video types
         :param limit: Defines the number of latest days to show
-        :return df: Filtered dataframe to the given args
+        :return df: Main, composition and ranking dataframes
         """
 
         chosen = "video_category" if category_or_type == "Category" else "video_type"
@@ -18,7 +18,13 @@ class TrendQueries:
 
         last_day = self.last_day()
         if last_day is None:
-            return pd.DataFrame(columns=['Date', 'Day of Week', category_or_type, 'Sub Count', 'Total Count'])
+            return (
+                pd.DataFrame(columns=['Date', 'Day of Week', category_or_type, 'Sub Count', 'Total Count', 'Rank']),
+                pd.DataFrame(columns=[category_or_type, 'Total Count']),
+                pd.DataFrame(columns=['Date', 'Total Count']),
+                0,
+                0
+            )
 
         df['time_stamp'] = df['time_stamp'].dt.normalize()
 
@@ -37,7 +43,20 @@ class TrendQueries:
                                     "total_count": "Total Count"
                                     })\
                     .sort_values('Date').reset_index(drop = True)
-        return result
+
+        result["Rank"] = result.groupby("Date")["Sub Count"].rank(method="first", ascending=False).astype(int)
+
+        category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
+                    .rename(columns = {'Sub Count' : 'Total Count'})\
+                    .sort_values('Total Count', ascending = False)
+
+        ranking_result = result.groupby("Date", as_index = False)["Sub Count"].sum()\
+                    .rename(columns = {'Sub Count' : 'Total Count'})\
+                    .sort_values('Total Count', ascending = False)
+
+        dropped = ranking_result["Total Count"]
+
+        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()) if len(dropped) else 0
 
     def daily_trend(self, category_or_type, current_date):
         """
@@ -73,7 +92,7 @@ class TrendQueries:
         Finds the trend over the last given number of weeks
         :param category_or_type: Defines whether to show the graph in terms of categories or video types
         :param limit: Defines number of latest months to show
-        :return df: Filtered dataframe to the given args
+        :return df: Main, composition and ranking dataframes
         """
 
         chosen = "video_category" if category_or_type == "Category" else "video_type"
@@ -102,6 +121,8 @@ class TrendQueries:
                     })\
                     .reset_index(drop=True)
 
+        main_result["Rank"] = main_result.groupby("Week")["Sub Count"].rank(method="first", ascending=False).astype(int)
+
         category_or_type_result = df.groupby(chosen, as_index = False).size()\
                     .rename(columns = {chosen : category_or_type, 'size' : 'Total Count'})\
                     .sort_values('Total Count', ascending = False)
@@ -110,14 +131,16 @@ class TrendQueries:
                     .rename(columns = {'size' : 'Total Count'})\
                     .sort_values('Total Count', ascending = False)
 
-        return main_result, category_or_type_result, ranking_result
+        dropped = ranking_result["Total Count"]
+
+        return main_result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()) if len(dropped) else 0
 
     def monthly_trend_updated(self, category_or_type, limit = 4):
         """
         Finds the trend over the last given number of months
         :param category_or_type: Defines whether to show the graph in terms of categories or video types
         :param limit: Defines number of latest months to show
-        :return df: Filtered dataframe to the given args
+        :return df: Main, composition and ranking dataframes
         """
         chosen = "video_category" if category_or_type == "Category" else "video_type"
 
@@ -140,13 +163,25 @@ class TrendQueries:
                     })\
                     .reset_index(drop=True)
 
-        return result
+        result["Rank"] = result.groupby("Month")["Sub Count"].rank(method="first", ascending=False).astype(int)
+
+        category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
+                    .rename(columns = {'Sub Count' : 'Total Count'})\
+                    .sort_values('Total Count', ascending = False)
+
+        ranking_result = result.groupby("Month", as_index = False)["Sub Count"].sum()\
+                    .rename(columns = {'Sub Count' : 'Total Count'})\
+                    .sort_values('Total Count', ascending = False)
+
+        dropped = ranking_result["Total Count"]
+
+        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()) if len(dropped) else 0
 
     def quarter_trend_updated(self, category_or_type, year):
         """
         Finds the trend over each quarters of the given year
         :param category_or_type: Defines whether to show the graph in terms of categories or video types
-        :return df: Filtered dataframe to the given args
+        :return df: Main, composition and ranking dataframes
         """
         chosen = "video_category" if category_or_type == "Category" else "video_type"
 
@@ -183,14 +218,28 @@ class TrendQueries:
                     .reset_index(drop=True)
 
         result['Year-Quarter'] = result['Year'].astype('str') + " - " + result['Quarter'].astype('str')
-        return result.drop(columns=['Year', 'Quarter'])
+        result = result.drop(columns=['Year', 'Quarter'])
+
+        result["Rank"] = result.groupby("Year-Quarter")["Sub Count"].rank(method="first", ascending=False).astype(int)
+
+        category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
+                    .rename(columns = {'Sub Count' : 'Total Count'})\
+                    .sort_values('Total Count', ascending = False)
+
+        ranking_result = result.groupby("Year-Quarter", as_index = False)["Sub Count"].sum()\
+                    .rename(columns = {'Sub Count' : 'Total Count'})\
+                    .sort_values('Total Count', ascending = False)
+
+        dropped = ranking_result["Total Count"]
+
+        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()) if len(dropped) else 0
 
     def yearly_trend_update(self, category_or_type, limit = 6):
         """
         Finds the trend over the distinct found years in watch history
         :param category_or_type: Defines whether to show the graph in terms of categories or video types
         :param limit: Defines the latest number of years to show
-        :return df: Filtered dataframe to the given args
+        :return df: Main, composition and ranking dataframes
         """
 
         chosen = "video_category" if category_or_type == "Category" else "video_type"
@@ -225,7 +274,19 @@ class TrendQueries:
                     })\
                     .reset_index(drop=True)
 
-        return result
+        result["Rank"] = result.groupby("Year")["Sub Count"].rank(method="first", ascending=False).astype(int)
+
+        category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
+                    .rename(columns = {'Sub Count' : 'Total Count'})\
+                    .sort_values('Total Count', ascending = False)
+
+        ranking_result = result.groupby("Year", as_index = False)["Sub Count"].sum()\
+                    .rename(columns = {'Sub Count' : 'Total Count'})\
+                    .sort_values('Total Count', ascending = False)
+
+        dropped = ranking_result["Total Count"]
+
+        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()) if len(dropped) else 0
 
     def interest_trend(self, limit, year=None, video_type=None):
         """

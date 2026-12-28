@@ -13,7 +13,13 @@ from visual import (
     create_dropdown,
     create_slider,
     create_filter_details,
-    create_table
+    create_table,
+    create_graph_card,
+    create_pie_graph,
+    create_horizontal_bar_graph,
+    create_bump_graph,
+    create_block,
+    style_graph
 )
 
 
@@ -26,7 +32,15 @@ DOWNLOAD_BUTTON_ID = name_dict["download_button"]
 
 SLIDER_ID = f"{PAGE_NAME}_slider"
 SHOW_BY_ID = f"{PAGE_NAME}_show_by"
-GRAPH_ID = f"{PAGE_NAME}_graph"
+MAIN_GRAPH_ID = f"{PAGE_NAME}_graph_main"
+BUMP_GRAPH_ID = f"{PAGE_NAME}_graph_bump"
+COMPOSITION_GRAPH_ID = f"{PAGE_NAME}_graph_composition"
+RANKING_GRAPH_ID = f"{PAGE_NAME}_graph_ranking"
+
+BUMP_TITLE_ID = f"{PAGE_NAME}_bump_title"
+COMPOSITION_TITLE_ID = f"{PAGE_NAME}_composition_title"
+
+ROW_ID = f"{PAGE_NAME}_row"
 
 
 def months_trend_layout():
@@ -51,12 +65,22 @@ def months_trend_layout():
             show_by_dropdown
         ]
     )
+
+    graphs = \
+        [
+            create_graph_card("Busiest months", MAIN_GRAPH_ID, 12),
+            create_graph_card("Rank changes by month", BUMP_GRAPH_ID, 12, title_id=BUMP_TITLE_ID),
+            create_graph_card("By category", COMPOSITION_GRAPH_ID, 7, title_id=COMPOSITION_TITLE_ID),
+            create_graph_card("Ranked by month", RANKING_GRAPH_ID, 5),
+        ]
+
     return html.Div([
         card_page,
         html.Br(),
         details,
         html.Br(),
-        dcc.Graph(id=GRAPH_ID),
+        dbc.Row(id=ROW_ID, className="mb-3 g-3"),
+        dbc.Row(graphs, className="g-3 mb-4"),
         html.Br(),
         download_button,
         accordion,
@@ -74,28 +98,70 @@ def months_trend_result(chosen, limit):
 
 @user_cache
 def build_months_trend(limit, chosen):
-    df = months_trend_result(chosen, limit)
-    df = df.copy()
+    main_df, composition_df, ranking_df, df_total, df_avg = months_trend_result(chosen, limit)
+    main_df = main_df.copy()
 
-    figure = create_stacked_bar_graph(
-        df,
+    figure_main = style_graph(create_stacked_bar_graph(
+        main_df,
         chosen,
         x_axis="Month",
         y_axis="Sub Count",
         hover="Total Count"
+        ), height=380
     )
 
-    return figure, [
+    figure_bump = style_graph(
+        create_bump_graph(
+            main_df,
+            "Month",
+            chosen,
+            "Rank",
+            highlight=composition_df[chosen].head(5).tolist()
+        ), height=450
+    )
+
+    figure_composition = style_graph(
+        create_pie_graph(
+            composition_df,
+            "Total Count",
+            chosen
+        ), height=340
+    )
+
+    figure_ranking = style_graph(
+        create_horizontal_bar_graph(
+            ranking_df,
+            "Total Count",
+            "Month"
+        ), height=340
+    )
+
+    stats = [
+        create_block(label="Total Number of Videos", value=df_total, size=6),
+        create_block(label="Average Number of Videos Per Month", value=df_avg, size=6)
+    ]
+
+    accordion = \
+    [
         dbc.AccordionItem(
-            create_table(table_df=df),
+            create_table(table_df=main_df),
             title="Show Table"
         )
     ]
 
+    return (figure_main, figure_bump, figure_composition, figure_ranking, accordion, stats,
+            f"{chosen} rank changes by month", f"By {chosen.lower()}")
+
 
 @callback(
-    Output(GRAPH_ID, "figure"),
+    Output(MAIN_GRAPH_ID, "figure"),
+    Output(BUMP_GRAPH_ID, "figure"),
+    Output(COMPOSITION_GRAPH_ID, "figure"),
+    Output(RANKING_GRAPH_ID, "figure"),
     Output(ACCORDION_ID, "children"),
+    Output(ROW_ID, "children"),
+    Output(BUMP_TITLE_ID, "children"),
+    Output(COMPOSITION_TITLE_ID, "children"),
     Input(SLIDER_ID, "value"),
     Input(SHOW_BY_ID, "value")
 )
@@ -111,10 +177,10 @@ def update_graph(limit, chosen):
     prevent_initial_call=True
 )
 def download_month_trend_csv(_, limit, chosen):
-    df = months_trend_result(chosen, limit)
+    main_df, _, _, _, _ = months_trend_result(chosen, limit)
 
     return dcc.send_data_frame(
-        df.to_csv,
+        main_df.to_csv,
         f"month_trend_{limit}_months.csv",
         index=False
     )

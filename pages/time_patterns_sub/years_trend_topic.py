@@ -12,7 +12,13 @@ from visual import (
     create_button,
     create_dropdown,
     create_filter_panel,
-    create_table
+    create_table,
+    create_graph_card,
+    create_pie_graph,
+    create_horizontal_bar_graph,
+    create_bump_graph,
+    create_block,
+    style_graph
 )
 
 
@@ -24,7 +30,15 @@ DOWNLOAD_ID = name_dict["download"]
 DOWNLOAD_BUTTON_ID = name_dict["download_button"]
 
 SHOW_BY_ID = f"{PAGE_NAME}_show_by"
-GRAPH_ID = f"{PAGE_NAME}_graph"
+MAIN_GRAPH_ID = f"{PAGE_NAME}_graph_main"
+BUMP_GRAPH_ID = f"{PAGE_NAME}_graph_bump"
+COMPOSITION_GRAPH_ID = f"{PAGE_NAME}_graph_composition"
+RANKING_GRAPH_ID = f"{PAGE_NAME}_graph_ranking"
+
+BUMP_TITLE_ID = f"{PAGE_NAME}_bump_title"
+COMPOSITION_TITLE_ID = f"{PAGE_NAME}_composition_title"
+
+ROW_ID = f"{PAGE_NAME}_row"
 
 
 def years_trend_layout():
@@ -43,12 +57,21 @@ def years_trend_layout():
     accordion = create_accordion(id=ACCORDION_ID)
     filter_panel = create_filter_panel(row_list=[show_by_dropdown])
 
+    graphs = \
+        [
+            create_graph_card("Busiest years", MAIN_GRAPH_ID, 12),
+            create_graph_card("Rank changes by year", BUMP_GRAPH_ID, 12, title_id=BUMP_TITLE_ID),
+            create_graph_card("By category", COMPOSITION_GRAPH_ID, 7, title_id=COMPOSITION_TITLE_ID),
+            create_graph_card("Ranked by year", RANKING_GRAPH_ID, 5),
+        ]
+
     return html.Div([
         card_page,
         html.Br(),
         filter_panel,
         html.Br(),
-        dcc.Graph(id=GRAPH_ID),
+        dbc.Row(id=ROW_ID, className="mb-3 g-3"),
+        dbc.Row(graphs, className="g-3 mb-4"),
         html.Br(),
         download_button,
         accordion,
@@ -65,28 +88,70 @@ def years_trend_result(chosen):
 
 @user_cache
 def build_years_trend(chosen):
-    df = years_trend_result(chosen)
-    df = df.copy()
+    main_df, composition_df, ranking_df, df_total, df_avg = years_trend_result(chosen)
+    main_df = main_df.copy()
 
-    figure = create_stacked_bar_graph(
-        df,
+    figure_main = style_graph(create_stacked_bar_graph(
+        main_df,
         chosen,
         x_axis="Year",
         y_axis="Sub Count",
         hover=["Total Count", "Year Start", "Year End"]
+        ), height=380
     )
 
-    return figure, [
+    figure_bump = style_graph(
+        create_bump_graph(
+            main_df,
+            "Year",
+            chosen,
+            "Rank",
+            highlight=composition_df[chosen].head(5).tolist()
+        ), height=450
+    )
+
+    figure_composition = style_graph(
+        create_pie_graph(
+            composition_df,
+            "Total Count",
+            chosen
+        ), height=340
+    )
+
+    figure_ranking = style_graph(
+        create_horizontal_bar_graph(
+            ranking_df,
+            "Total Count",
+            "Year"
+        ), height=340
+    )
+
+    stats = [
+        create_block(label="Total Number of Videos", value=df_total, size=6),
+        create_block(label="Average Number of Videos Per Year", value=df_avg, size=6)
+    ]
+
+    accordion = \
+    [
         dbc.AccordionItem(
-            create_table(table_df=df),
+            create_table(table_df=main_df),
             title="Show Table"
         )
     ]
 
+    return (figure_main, figure_bump, figure_composition, figure_ranking, accordion, stats,
+            f"{chosen} rank changes by year", f"By {chosen.lower()}")
+
 
 @callback(
-    Output(GRAPH_ID, "figure"),
+    Output(MAIN_GRAPH_ID, "figure"),
+    Output(BUMP_GRAPH_ID, "figure"),
+    Output(COMPOSITION_GRAPH_ID, "figure"),
+    Output(RANKING_GRAPH_ID, "figure"),
     Output(ACCORDION_ID, "children"),
+    Output(ROW_ID, "children"),
+    Output(BUMP_TITLE_ID, "children"),
+    Output(COMPOSITION_TITLE_ID, "children"),
     Input(SHOW_BY_ID, "value")
 )
 def update_graph(chosen):
@@ -100,6 +165,10 @@ def update_graph(chosen):
     prevent_initial_call=True
 )
 def download_year_trend_csv(_, chosen):
-    df = years_trend_result(chosen)
+    main_df, _, _, _, _ = years_trend_result(chosen)
 
-    return dcc.send_data_frame(df.to_csv, "year_trend_all_years.csv", index=False)
+    return dcc.send_data_frame(
+        main_df.to_csv,
+        "year_trend_all_years.csv",
+        index=False
+    )
