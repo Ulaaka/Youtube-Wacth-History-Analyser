@@ -5,13 +5,18 @@ import plotly.graph_objects as go
 from .theme import CHART_COLORS, CHART_THEME, COLOR_MAP, polish_graph
 
 
-def create_horizontal_bar_graph(df, x, y, **kw):
+def create_horizontal_bar_graph(df, x, y, custom_data = None, **kw):
     t = CHART_THEME
-    d = df.assign(_label=[f"#{i + 1}" for i in range(len(df))])
+    d = df.assign(Rank=[f"#{i + 1}" for i in range(len(df))])
 
     fig = px.bar(
-        d, x=x, y="_label", orientation="h",
-        hover_name=y, **kw,
+        d,
+        x=x,
+        y="Rank",
+        orientation="h",
+        hover_name=y,
+        custom_data = custom_data,
+        **kw,
     )
 
     fig.update_traces(
@@ -33,7 +38,7 @@ def create_horizontal_bar_graph(df, x, y, **kw):
     fig.update_yaxes(autorange="reversed", title=None, tickfont_size=10)
     fig.update_xaxes(domain=[0, 0.45], title=None, tickfont_size=10)
 
-    for label, title in zip(d["_label"], d[y]):
+    for label, title in zip(d["Rank"], d[y]):
         fig.add_annotation(
             x=0.48, xref="paper", xanchor="left",
             y=label, yref="y",
@@ -93,7 +98,7 @@ def create_stacked_bar_graph(
 
     return polish_graph(figure, grid="y")
 
-def create_pareto_graph(df, x_axis, y_axis_bar, y_axis_line):
+def create_pareto_graph(df, x_axis, y_axis_bar, y_axis_line, custom_col=None):
     t = CHART_THEME
     fig = go.Figure()
 
@@ -105,9 +110,11 @@ def create_pareto_graph(df, x_axis, y_axis_bar, y_axis_line):
     fig.add_trace(go.Scatter(
         x=df[x_axis], y=df[y_axis_line], name="Cumulative %",
         yaxis="y2", mode="lines+markers",
-        line=dict(color=CHART_COLORS[2], width=3, shape="spline", smoothing=0.6),
+        line=dict(color=CHART_COLORS[2],
+        width=3, shape="spline", smoothing=0.6),
         marker=dict(size=7, color=CHART_COLORS[2],
-                    line=dict(width=2, color=t["surface"])),
+        line=dict(width=2, color=t["surface"])),
+        customdata=df[[custom_col]].values if custom_col else None
     ))
 
     polish_graph(
@@ -182,7 +189,7 @@ def create_pie_graph(graph_df, value_col, name_col, title=None):
     return figure
 
 
-def scatter_graph(graph_df, x_axis, y_axis, size_value, hover_value=None):
+def scatter_graph(graph_df, x_axis, y_axis, size_value, hover_value=None, custom_data = None):
     figure = px.scatter(
         graph_df,
         x=x_axis, y=y_axis,
@@ -190,6 +197,7 @@ def scatter_graph(graph_df, x_axis, y_axis, size_value, hover_value=None):
         hover_name=hover_value,
         size_max=40,
         color_discrete_sequence=CHART_COLORS,
+        custom_data=custom_data,
     )
 
     figure.update_traces(
