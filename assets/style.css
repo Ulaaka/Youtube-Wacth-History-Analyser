@@ -1,5 +1,3 @@
-/* Colour rule: navy frames the app, blue marks what's active or clickable,
-   content stays on neutral surfaces. Every colour that changes with the theme is a token. */
    :root {
     --page-bg:#f4f6fa; --card-bg:#fff; --text:#111827; --muted:#525b6b; --border:#dde3ec; --control-border:#7b8598;
     --hover:#edf2f9; --row-hover:#f0f5fd; --tint:#f8fafc; --grid:rgb(15 23 42 / .1);
