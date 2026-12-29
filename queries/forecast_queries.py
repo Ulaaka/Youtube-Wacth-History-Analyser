@@ -1,40 +1,45 @@
 import pandas as pd
+from sklearn.metrics import mean_squared_error
+from statsmodels.tools.eval_measures import rmse
+from statsmodels.tsa.statespace.sarimax import SARIMAX
 from statsmodels.tsa.arima.model import ARIMA
 
 
 class ForecastQueries:
+    # mode options = ["Day", "Week", "Month"]
 
-    def weekly_forecast(self, periods=4, order=(1, 1, 1), drop_partial_week=True):
-        """
-        Forecast total weekly counts with ARIMA.
-        :return df: history + forecast rows with Week label, value, lower/upper bounds
-        """
+    # https://www.geeksforgeeks.org/machine-learning/python-arima-model-for-time-series-forecasting/
+    def weekly_forecast(self, mode = "Day"):
+
+        dict = {
+            "Week" : {
+                "frequency": 'W-MON',
+                "order" : 7
+                },
+            "Month" :{
+                "frequency" : 'MS',
+                "order" : 12
+                },
+            "Day":{
+                "frequency" : "D",
+                "order" : 24
+                }
+        }
 
         df = self.history_table.copy()
-        ts = df['time_stamp'].dt.normalize()
-        df['week_start'] = ts - pd.to_timedelta(ts.dt.weekday, unit='D')
+        df['time_stamp'] = df['time_stamp'].dt.normalize()
 
-        series = df.groupby('week_start').size()
-        series = series.asfreq('W-MON', fill_value=0)
+        date = df["time_stamp"].dt.weekday if mode == "Week" else df["time_stamp"].dt.day if mode == "Month" else 0
 
-        if drop_partial_week and ts.max() < series.index[-1] + pd.Timedelta(days=6):
-            series = series.iloc[:-1]
+        df['start'] = df['time_stamp'] - pd.to_timedelta(date, unit='D')
 
-        fit = ARIMA(series, order=order).fit()
-        fc = fit.get_forecast(steps=periods)
-        pred = fc.predicted_mean.clip(lower=0)
-        ci = fc.conf_int().clip(lower=0)
+        series = df.groupby('start').size().asfreq(dict[mode]["frequency"], fill_value=0)
 
-        def label(starts):
-            return starts.astype(str) + ' - ' + (starts + pd.Timedelta(days=6)).astype(str)
+        model = model = SARIMAX(series['size'], order = (0, 1, 1), seasonal_order =(2, 1, 1, dict[mode]["order"]))
 
-        history = pd.DataFrame({
-            'Week': label(series.index), 'Count': series.values, 'Type': 'Actual',
-            'Lower': None, 'Upper': None,
-        })
-        forecast = pd.DataFrame({
-            'Week': label(pred.index), 'Count': pred.values, 'Type': 'Forecast',
-            'Lower': ci.iloc[:, 0].values, 'Upper': ci.iloc[:, 1].values,
-        })
+        result = model.fit()
+        # show the next 3 period
+        forecast = result.predict(start = len(series), end = (len(series)-1) + 3, typ = 'levels').rename('Forecast')
 
-        return pd.concat([history, forecast], ignore_index=True)
+        series['size'].plot(figsize = (12, 5), legend = True)
+        forecast.plot(legend = True)
