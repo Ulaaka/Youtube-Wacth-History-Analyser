@@ -43,6 +43,7 @@ def create_bump_graph(df, x, entity, rank, top_n=16, highlight=(), spline=True):
     polish_graph(fig, grid=None, show_legend=False, margin=dict(l=40, r=40, t=40, b=40))
     fig.update_yaxes(range=[top_n + 0.7, 0.7], visible=False)
     fig.update_xaxes(tickvals=xs, showgrid=False)
+    fig.update_layout(height=max(top_n * 25, 200))
     return fig
 
 
