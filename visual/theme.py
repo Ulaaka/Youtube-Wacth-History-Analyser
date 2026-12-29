@@ -165,7 +165,7 @@ def polish_graph(fig, grid="y", show_legend=True, legend_title="", **layout):
     return fig
 
 
-def style_graph(fig, height):
+def style_graph(fig, height=None):
     """Style graph to sit in a card."""
     fig.update_layout(
         title_text="",
