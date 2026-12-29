@@ -10,7 +10,10 @@ from visual import (
     create_filter_details,
     create_accordion,
     create_slider,
-    create_card
+    create_card,
+    style_graph,
+    create_wrapping_card,
+    create_card_component
 )
 from utils.helpers import create_id_name
 from main.html_parser import category_mapping
@@ -21,6 +24,7 @@ name_dict = create_id_name(PAGE_NAME)
 
 GRAPH_ID = name_dict["graph"]
 SLIDER_ID = name_dict["slider"]
+VERTICAL_SLIDER_ID = f'{name_dict["slider"]}_vertical'
 ACCORDION_ID = name_dict["accordion"]
 DOWNLOAD_ID = name_dict["download"]
 DOWNLOAD_BUTTON_ID = name_dict["download_button"]
@@ -39,6 +43,16 @@ def channel_trend_layout():
         max_value=40,
         value=20,
         increment=5
+    )
+
+    vertical_slider = create_slider(
+        id=VERTICAL_SLIDER_ID,
+        min_value=50,
+        max_value=100,
+        value=70,
+        increment=10,
+        vertical=True,
+        is_range=False
     )
 
     card = create_card(name="Watch Activity Heatmap For Selected Month")
@@ -67,8 +81,7 @@ def channel_trend_layout():
     download_button = create_button(id=DOWNLOAD_BUTTON_ID)
     accordion = create_accordion(id=ACCORDION_ID)
     details = create_filter_details(
-        row_list=
-        [
+        row_list=[
             slider,
             dbc.Row(
                 [
@@ -80,21 +93,28 @@ def channel_trend_layout():
         ]
     )
 
+    combined = [
+        create_wrapping_card("Channel Trend", GRAPH_ID, 10),
+        create_card_component(vertical_slider, "Tolerance", 2)
+    ]
+
     return html.Div([
         card,
         html.Br(),
         details,
         html.Br(),
-        dcc.Graph(id=GRAPH_ID),
+        dbc.Row(combined, className="mb-3 g-3"),
         html.Br(),
         download_button,
         accordion,
         dcc.Download(id=DOWNLOAD_ID)
     ])
 
+
 @user_cache
-def channel_trend_result(video_category, video_type, year, limit):
+def channel_trend_result(video_category, video_type, year, limit, tolerance):
     df, channels_top = get_query().channel_trend(
+        tolerance=tolerance,
         limit=limit,
         year=year,
         video_category=video_category,
@@ -102,20 +122,22 @@ def channel_trend_result(video_category, video_type, year, limit):
     )
     return df, channels_top
 
+
 @user_cache
-def build_channel_trend(video_category, video_type, year, limit, x_value):
-    df, channels_top = channel_trend_result(video_category, video_type, year, limit)
-    figure = create_bump_graph(
+def build_channel_trend(video_category, video_type, year, limit, tolerance, x_value):
+    df, channels_top = channel_trend_result(
+        video_category, video_type, year, limit, tolerance
+    )
+    figure = style_graph(create_bump_graph(
         df=df,
         x=x_value,
         entity="Channel Name",
         rank="Rank",
         top_n=limit,
         highlight=channels_top
-    )
+    ))
 
-    accordion = \
-    [
+    accordion = [
         dbc.AccordionItem(
             create_table(df, url="Channel URL"),
             title="Show data"
@@ -123,21 +145,26 @@ def build_channel_trend(video_category, video_type, year, limit, x_value):
     ]
     return figure, accordion
 
+
 @callback(
     Output(GRAPH_ID, "figure"),
     Output(ACCORDION_ID, "children"),
     Input(CATEGORY_DROPDOWN_ID, "value"),
     Input(TYPE_DROPDOWN_ID, "value"),
     Input(YEAR_DROPDOWN_ID, "value"),
-    Input(SLIDER_ID, "value")
+    Input(SLIDER_ID, "value"),
+    Input(VERTICAL_SLIDER_ID, "value")
 )
-def update_graph(video_category, video_type, year, limit):
+def update_graph(video_category, video_type, year, limit, tolerance):
     video_category = None if video_category == "All" else video_category
     video_type = None if video_type == "All" else video_type.lower()
     year = None if year == "All" else year
     x_value = "Month" if year else "Year"
 
-    return build_channel_trend(video_category, video_type, year, limit, x_value)
+    return build_channel_trend(
+        video_category, video_type, year, limit, tolerance, x_value
+    )
+
 
 @callback(
     Output(DOWNLOAD_ID, "data"),
@@ -146,14 +173,16 @@ def update_graph(video_category, video_type, year, limit):
     State(CATEGORY_DROPDOWN_ID, "value"),
     State(TYPE_DROPDOWN_ID, "value"),
     State(YEAR_DROPDOWN_ID, "value"),
+    State(VERTICAL_SLIDER_ID, "value"),
     prevent_initial_call=True
 )
-def download_channel_trend_csv(_, limit, video_category, video_type, year):
+def download_channel_trend_csv(_, limit, video_category, video_type, year, tolerance):
     video_category = None if video_category == "All" else video_category
     video_type = None if video_type == "All" else video_type.lower()
     year = None if year == "All" else year
 
     df, _ = get_query().channel_trend(
+        tolerance=tolerance,
         limit=limit,
         year=year,
         video_category=video_category,
@@ -162,6 +191,6 @@ def download_channel_trend_csv(_, limit, video_category, video_type, year):
 
     return dcc.send_data_frame(
         df.to_csv,
-        f"channel_trend_{year}.csv",
+        f"channel_trend_{year or 'all'}.csv",
         index=False
     )
