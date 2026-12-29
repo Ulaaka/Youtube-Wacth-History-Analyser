@@ -14,7 +14,7 @@ from visual import (
     create_slider,
     create_stacked_bar_graph,
     create_table,
-    create_graph_card,
+    create_wrapping_card,
     style_graph,
 )
 
@@ -65,8 +65,8 @@ def busiest_weeks_layout():
     )
     graphs_combined = dbc.Row(
         [
-            create_graph_card("Busiest weeks", MAIN_GRAPH_ID, 6),
-            create_graph_card("Breakdown", CATEGORY_GRAPH_ID, 6),
+            create_wrapping_card("Busiest weeks", MAIN_GRAPH_ID, 6),
+            create_wrapping_card("Breakdown", CATEGORY_GRAPH_ID, 6),
         ],
         className="g-3",
     )

@@ -17,7 +17,7 @@ from visual import (
     create_table,
     create_horizontal_bar_graph,
     create_block,
-    create_graph_card,
+    create_wrapping_card,
     style_graph
 )
 
@@ -82,9 +82,9 @@ def busiest_days_layout():
     )
     graphs = \
         [
-            create_graph_card("Busiest days", MAIN_GRAPH_ID, 12),
-            create_graph_card("By weekday", WEEKDAY_GRAPH_ID, 5, col_id=WEEKDAY_COL_ID),
-            create_graph_card("By category", CATEGORY_GRAPH_ID, 7,
+            create_wrapping_card("Busiest days", MAIN_GRAPH_ID, 12),
+            create_wrapping_card("By weekday", WEEKDAY_GRAPH_ID, 5, col_id=WEEKDAY_COL_ID),
+            create_wrapping_card("By category", CATEGORY_GRAPH_ID, 7,
                        col_id=CATEGORY_COL_ID, title_id=CATEGORY_TITLE_ID),
         ]
 
