@@ -1,6 +1,6 @@
 import dash_bootstrap_components as dbc
 
-from dash import Input, Output, State, callback, dcc, html
+from dash import Input, Output, State, callback, dcc, html, clientside_callback
 
 from main.html_parser import category_mapping
 from utils.helpers import create_id_name, get_query
@@ -108,7 +108,7 @@ def build_longest_titles(rows, start_date, end_date, video_category, video_type,
     df = longest_titles_result(rows, video_category, video_type, start_date, end_date)
     df = df.copy()
 
-    figure = create_horizontal_bar_graph(df, x="Title Length", y="Name")
+    figure = create_horizontal_bar_graph(df, x="Title Length", y="Name", custom_data="URL")
 
     return figure, [
         dbc.AccordionItem(
@@ -161,3 +161,18 @@ def download_longest_csv(_, rows, start_date, end_date, video_category, video_ty
         f"longest_titles_{start_date}_to_{end_date}.csv",
         index=False
     )
+
+clientside_callback(
+    """
+    function(clickData) {
+        const url = clickData?.points?.[0]?.customdata;
+        if (url) {
+            window.open(url, "_blank", "noopener");
+        }
+        return null;
+    }
+    """,
+    Output(GRAPH_ID, "clickData"),
+    Input(GRAPH_ID, "clickData"),
+    prevent_initial_call=True
+)
