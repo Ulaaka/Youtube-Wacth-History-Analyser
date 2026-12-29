@@ -14,7 +14,7 @@ from visual import (
     create_slider,
     create_filter_details,
     create_table,
-    create_graph_card,
+    create_wrapping_card,
     create_pie_graph,
     create_horizontal_bar_graph,
     create_bump_graph,
@@ -68,10 +68,10 @@ def months_trend_layout():
 
     graphs = \
         [
-            create_graph_card("Busiest months", MAIN_GRAPH_ID, 12),
-            create_graph_card("Rank changes by month", BUMP_GRAPH_ID, 12, title_id=BUMP_TITLE_ID),
-            create_graph_card("By category", COMPOSITION_GRAPH_ID, 7, title_id=COMPOSITION_TITLE_ID),
-            create_graph_card("Ranked by month", RANKING_GRAPH_ID, 5),
+            create_wrapping_card("Busiest months", MAIN_GRAPH_ID, 12),
+            create_wrapping_card("Rank changes by month", BUMP_GRAPH_ID, 12, title_id=BUMP_TITLE_ID),
+            create_wrapping_card("By category", COMPOSITION_GRAPH_ID, 7, title_id=COMPOSITION_TITLE_ID),
+            create_wrapping_card("Ranked by month", RANKING_GRAPH_ID, 5),
         ]
 
     return html.Div([
@@ -98,7 +98,7 @@ def months_trend_result(chosen, limit):
 
 @user_cache
 def build_months_trend(limit, chosen):
-    main_df, composition_df, ranking_df, df_total, df_avg = months_trend_result(chosen, limit)
+    main_df, composition_df, ranking_df, df_total, df_avg, highlight = months_trend_result(chosen, limit)
     main_df = main_df.copy()
 
     figure_main = style_graph(create_stacked_bar_graph(
@@ -116,7 +116,7 @@ def build_months_trend(limit, chosen):
             "Month",
             chosen,
             "Rank",
-            highlight=composition_df[chosen].head(5).tolist()
+            highlight=highlight
         ), height=max(340, 30 * main_df[chosen].nunique())
     )
 
