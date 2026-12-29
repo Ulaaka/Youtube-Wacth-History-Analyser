@@ -51,21 +51,20 @@ def create_date_range(id, first_day, last_day, name="Date Range", size=4, as_row
     return col
 
 
-def create_slider(id, min_value, max_value, value, increment=1, is_range=False):
-    if is_range:
-        return dcc.RangeSlider(
+def create_slider(id, min_value, max_value, value, increment=1, is_range=False, vertical = False):
+
+    range_func =  dcc.RangeSlider if is_range else dcc.Slider
+
+    return range_func(
             min_value,
             max_value,
             increment,
             value=value,
             id=id,
             persistence=True,
+            vertical = vertical if vertical else None,
             persistence_type="session"
-        )
-
-    return dcc.Slider(min_value, max_value, increment, value=value, id=id, persistence=True, persistence_type="session")
-
-
+    )
 def create_dropdown(id, text, options=None, value=None, size=3, as_row=False):
     dropdown = dcc.Dropdown(
         id=id,
