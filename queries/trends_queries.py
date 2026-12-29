@@ -1,7 +1,6 @@
 import pandas as pd
 import numpy as np
 
-
 class TrendQueries:
 
     def last_days_trend(self, category_or_type, limit = 7):
@@ -36,6 +35,7 @@ class TrendQueries:
 
         df["week_day"] = df["time_stamp"].dt.day_name()
         daily = df.groupby(["time_stamp", "week_day", chosen]).size().reset_index(name="type_count")
+
         daily["total_count"] = daily.groupby("time_stamp")["type_count"].transform("sum")
         daily["time_stamp"] = daily["time_stamp"].dt.strftime("%Y-%m-%d")
         result = daily.rename(columns={"time_stamp": "Date", "week_day": "Day of Week",
@@ -45,6 +45,9 @@ class TrendQueries:
                     .sort_values('Date').reset_index(drop = True)
 
         result["Rank"] = result.groupby("Date")["Sub Count"].rank(method="first", ascending=False).astype(int)
+
+        last_day_str = df.sort_values("time_stamp")["time_stamp"].iloc[-1].strftime("%Y-%m-%d")
+        highlight = result[result["Date"] == last_day_str].sort_values("Rank").head(5)[category_or_type]
 
         category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
                     .rename(columns = {'Sub Count' : 'Total Count'})\
@@ -56,7 +59,7 @@ class TrendQueries:
 
         dropped = ranking_result["Total Count"]
 
-        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()) if len(dropped) else 0
+        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()), highlight
 
     def daily_trend(self, category_or_type, current_date):
         """
@@ -108,8 +111,7 @@ class TrendQueries:
 
         df = df[df['ranked'] <= limit]
 
-        daily = df.groupby(['Week', chosen]).size().reset_index(name="type_count")
-
+        daily = df.groupby(['Week', chosen], as_index = False).size().rename(columns = {"size" : "type_count"})
         daily["total_count"] = daily.groupby(['Week'])['type_count'].transform('sum')
 
         # week trend
@@ -123,6 +125,9 @@ class TrendQueries:
 
         main_result["Rank"] = main_result.groupby("Week")["Sub Count"].rank(method="first", ascending=False).astype(int)
 
+        last_week = df[df["ranked"] == 1]["Week"].drop_duplicates()[0]
+        highlight = main_result[main_result["Week"] == last_week].sort_values("Rank").head(5)[category_or_type]
+
         category_or_type_result = df.groupby(chosen, as_index = False).size()\
                     .rename(columns = {chosen : category_or_type, 'size' : 'Total Count'})\
                     .sort_values('Total Count', ascending = False)
@@ -133,7 +138,7 @@ class TrendQueries:
 
         dropped = ranking_result["Total Count"]
 
-        return main_result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()) if len(dropped) else 0
+        return main_result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()), highlight
 
     def monthly_trend_updated(self, category_or_type, limit = 4):
         """
@@ -146,17 +151,17 @@ class TrendQueries:
 
         df = self.history_table.copy()
 
-        df['combined'] = df['time_stamp'].dt.strftime("%Y-%m")
-        df['ranked'] =  df['combined'].rank(method = 'dense', ascending = False)
+        df['Month'] = df['time_stamp'].dt.strftime("%Y-%m")
+
+        df['ranked'] =  df['Month'].rank(method = 'dense', ascending = False)
 
         df = df[df['ranked'] <= limit]
-        daily = df.groupby(['combined', chosen]).size().reset_index(name="type_count")
+        daily = df.groupby(['Month', chosen]).size().reset_index(name="type_count")
 
-        daily["total_count"] = daily.groupby(['combined'])['type_count'].transform('sum')
+        daily["total_count"] = daily.groupby(['Month'])['type_count'].transform('sum')
 
-        result = daily.sort_values(["combined", "total_count", "type_count"])\
+        result = daily.sort_values(["Month", "total_count", "type_count"])\
                     .rename(columns={
-                        "combined": "Month",
                         chosen: category_or_type,
                         "type_count": "Sub Count",
                         "total_count": "Total Count"
@@ -164,6 +169,9 @@ class TrendQueries:
                     .reset_index(drop=True)
 
         result["Rank"] = result.groupby("Month")["Sub Count"].rank(method="first", ascending=False).astype(int)
+
+        last_month = df[df["ranked"] == 1]["Month"].drop_duplicates()[0]
+        highlight = result[result["Month"] == last_month].sort_values("Rank").head(5)[category_or_type]
 
         category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
                     .rename(columns = {'Sub Count' : 'Total Count'})\
@@ -175,7 +183,7 @@ class TrendQueries:
 
         dropped = ranking_result["Total Count"]
 
-        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()) if len(dropped) else 0
+        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()), highlight
 
     def quarter_trend_updated(self, category_or_type, year):
         """
@@ -198,8 +206,8 @@ class TrendQueries:
         df['Quarter_End'] = df.groupby(['Year', 'Quarter'])['time_stamp'].transform('max').dt.strftime("%Y-%m-%d")
 
         daily = df.groupby(['Year', 'Quarter', chosen]).agg(
-            type_count=('historyID', 'nunique'), 
-            min_date=('Quarter_Start', 'first'), 
+            type_count=('historyID', 'nunique'),
+            min_date=('Quarter_Start', 'first'),
             max_date=('Quarter_End', 'first')
         ).reset_index()
 
@@ -222,6 +230,18 @@ class TrendQueries:
 
         result["Rank"] = result.groupby("Year-Quarter")["Sub Count"].rank(method="first", ascending=False).astype(int)
 
+        year_df = df[df['Year'] == year]
+        latest_quarter = year_df.sort_values(['Quarter', 'time_stamp'])['Quarter'].iloc[-1]
+        last_quarter = f"{year} - {latest_quarter}"
+
+        highlight = (
+            result[result["Year-Quarter"] == last_quarter]
+            .sort_values("Rank")
+            .head(5)[category_or_type]
+            if last_quarter is not None
+            else result[category_or_type].iloc[0:0]
+        )
+
         category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
                     .rename(columns = {'Sub Count' : 'Total Count'})\
                     .sort_values('Total Count', ascending = False)
@@ -232,7 +252,7 @@ class TrendQueries:
 
         dropped = ranking_result["Total Count"]
 
-        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()) if len(dropped) else 0
+        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()), highlight
 
     def yearly_trend_update(self, category_or_type, limit = 6):
         """
@@ -246,26 +266,25 @@ class TrendQueries:
 
         df = self.history_table.copy()
 
-        df['year'] = df['time_stamp'].dt.year
+        df['Year'] = df['time_stamp'].dt.year
 
-        df['ranked'] =  df['year'].rank(method = 'dense', ascending = False)
+        df['ranked'] =  df['Year'].rank(method = 'dense', ascending = False)
 
         df = df[df['ranked'] <= limit]
 
-        df['yearly_start'] = df.groupby('year')['time_stamp'].transform('min').dt.strftime("%Y-%m-%d")
-        df['yearly_end'] = df.groupby('year')['time_stamp'].transform('max').dt.strftime("%Y-%m-%d")
+        df['yearly_start'] = df.groupby('Year')['time_stamp'].transform('min').dt.strftime("%Y-%m-%d")
+        df['yearly_end'] = df.groupby('Year')['time_stamp'].transform('max').dt.strftime("%Y-%m-%d")
 
-        daily = df.groupby(['year', chosen]).agg(
+        daily = df.groupby(['Year', chosen]).agg(
             type_count=('historyID', 'nunique'), 
             min_date=('yearly_start', 'first'), 
             max_date=('yearly_end', 'first')
         ).reset_index()
 
-        daily["total_count"] = daily.groupby('year')['type_count'].transform('sum')
+        daily["total_count"] = daily.groupby('Year')['type_count'].transform('sum')
 
-        result = daily.sort_values(["year", "total_count", "type_count"])\
+        result = daily.sort_values(["Year", "total_count", "type_count"])\
                     .rename(columns={
-                        "year": "Year",
                         chosen: category_or_type,
                         "type_count": "Sub Count",
                         "total_count": "Total Count",
@@ -275,6 +294,9 @@ class TrendQueries:
                     .reset_index(drop=True)
 
         result["Rank"] = result.groupby("Year")["Sub Count"].rank(method="first", ascending=False).astype(int)
+
+        last_quarter = df[df["ranked"] == 1]["Year"].drop_duplicates()[0]
+        highlight = result[result["Year"] == last_quarter].sort_values("Rank").head(5)[category_or_type]
 
         category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
                     .rename(columns = {'Sub Count' : 'Total Count'})\
@@ -286,7 +308,7 @@ class TrendQueries:
 
         dropped = ranking_result["Total Count"]
 
-        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()) if len(dropped) else 0
+        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()), highlight
 
     def interest_trend(self, limit, year=None, video_type=None):
         """
