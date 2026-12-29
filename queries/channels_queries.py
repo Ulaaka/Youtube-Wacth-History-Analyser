@@ -136,11 +136,11 @@ class ChannelQueries:
         df = self.con.execute(sql, [self.user_id, year_choice, month_choice]).df().rename(columns = {'channel_name' : 'Channel Name', 'channel_url' : 'URL', 'count' : 'Total Count'})
         return df
 
-    def channel_trend(self, limit=20, year=None, video_type=None, video_category=None):
+    def channel_trend(self, limit=20, tolerance = 60, year=None, video_type=None, video_category=None):
         """
         Finds channel trend over the selected year (split into months) or the whole time (years)
 
-        THRESHOLD defines in the top given channels, how many times does the channel have to appear to show it as highlighted.
+        tolerance defines in the top given channels, how many times does the channel have to appear to show it as highlighted.
         Basically, what number should justify that channel to be highlighted.
 
         :param limit: Defines the number of top channels to show (Top 10, 20 etc)
@@ -149,8 +149,6 @@ class ChannelQueries:
         :param video_category: if given, filters the dataframe to video category (Music, Blogs etc)
         :return df, channels_top :  Filtered dataframe and a list of channels to be highlighted
         """
-
-        THRESHOLD = 60
 
         df = self.history_table.copy()
         df = df.assign(Year=df['time_stamp'].dt.year, Month=pd.Categorical(df['time_stamp'].dt.month_name(), categories=self.month_order, ordered=True))
@@ -167,7 +165,7 @@ class ChannelQueries:
 
         df = df[df["Rank"] <= limit]
 
-        threshold = df[month_or_year].nunique() * THRESHOLD // 100
+        threshold = df[month_or_year].nunique() * tolerance // 100
         periods_in_top = df.groupby("Channel Name", observed=True)[month_or_year].nunique()
         channels_top = periods_in_top[periods_in_top >= threshold].index.tolist()
 
