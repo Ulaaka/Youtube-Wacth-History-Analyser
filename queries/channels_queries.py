@@ -41,38 +41,64 @@ class ChannelQueries:
 
         return self.base.add_index_col(df=df, video_limit=limit)
 
-    def most_watched_channel_per_month(self, lower_range = None, upper_range = None):
+    def most_watched_channel_per_month(self, lower_range=None, upper_range=None, video_type=None, video_category=None):
         """
-        Finds the most watched channel for each month
-        :param lower_range: Defines the lower range of dates to consider
-        :param upper_range: Defines the upper range of dates to consider
-        :return df: Filtered dataframe to the given args
+        Finds the most watched channel for each month.
+
+        :param lower_range: Lower boundary of date range
+        :param upper_range: Upper boundary of date range
+        :param video_type: Optional video type filter
+        :param video_category: Optional video category filter
+        :return df: Filtered dataframe
         """
 
         time_query, params = self.base.date_range_handler(lower_range, upper_range, as_dataframe=False)
 
+        conditions = []
+
+        if video_type:
+            conditions.append("video_type = ?")
+            params.append(video_type)
+
+        if video_category:
+            conditions.append("video_category = ?")
+            params.append(video_category)
+
+        if conditions:
+            time_query += " AND " + " AND ".join(conditions)
+
         sql = f"""
-            select month, channel_name, channel_url, total_watched, category
-            from (
-                select *, rank() over (partition by month order by  total_watched desc) as ranked
-                from (
-                        select
-                            strftime(time_stamp, '%Y-%m') as month,
-                            channel_name,
-                            channel_url,
-                            count(*) as total_watched,
-                            mode(video_category) as category
-                        from watch_history
-                        {time_query}
-                        group by strftime(time_stamp, '%Y-%m'), channel_name, channel_url
-                ) as t
-            ) as t1
-            where ranked =  1
-            order by month asc
+            SELECT month, channel_name, channel_url, total_watched, category
+            FROM (
+                SELECT *,
+                    RANK() OVER (
+                        PARTITION BY month
+                        ORDER BY total_watched DESC
+                    ) AS ranked
+                FROM (
+                    SELECT
+                        strftime(time_stamp, '%Y-%m') AS month,
+                        channel_name,
+                        channel_url,
+                        COUNT(*) AS total_watched,
+                        MODE(video_category) AS category
+                    FROM watch_history
+                    {time_query}
+                    GROUP BY
+                        strftime(time_stamp, '%Y-%m'),
+                        channel_name,
+                        channel_url
+                ) AS t
+            ) AS t1
+            WHERE ranked = 1
+            ORDER BY month ASC
         """
 
-
-        df =  self.base.con.execute(sql, params).df().rename(columns = {'month' : 'Year - Month', 'channel_name' : 'Channel Name', 'channel_url' : 'Channel URL' , 'total_watched' : 'Total Watch', 'category' : 'Category'})
+        df = self.base.con.execute(sql, params).df().rename(columns={
+                'month': 'Year - Month', 'channel_name': 'Channel Name',
+                'channel_url': 'Channel URL', 'total_watched': 'Total Watch',
+                'category': 'Category'
+        })
 
         return self.base.add_index_col(df=df)
 
