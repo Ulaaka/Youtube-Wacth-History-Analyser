@@ -50,6 +50,22 @@ def create_date_range(id, first_day, last_day, name="Date Range", size=4, as_row
 
     return col
 
+def create_radio_group(id, data, default_value):
+    return html.Div(
+        dbc.RadioItems(
+            id=id,
+            options=data,
+            value=str(default_value),
+            inline=True,
+            className="btn-group",
+            inputClassName="btn-check",
+            labelClassName="btn btn-outline-primary btn-sm px-3",
+            labelCheckedClassName="active",
+            persistence=True,
+            persistence_type="session"
+        ),
+        className="radio-group"
+    )
 
 def create_slider(id, min_value, max_value, value, increment=1, is_range=False, vertical = False):
 

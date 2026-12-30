@@ -17,13 +17,15 @@ from visual.components import (
     create_block,
     create_card,
     create_table,
-    create_wrapping_card
+    create_wrapping_card,
+    create_row
 )
 from visual.inputs import (
     create_button,
     create_dropdown,
     create_filter_details,
-    create_slider
+    create_number_input,
+    create_radio_group
 )
 from visual.theme import style_graph
 
@@ -36,7 +38,9 @@ ACCORDION_ID = name_dict["accordion"]
 DOWNLOAD_ID = name_dict["download"]
 DOWNLOAD_BUTTON_ID = name_dict["download_button"]
 
-SLIDER_ID = f"{PAGE_NAME}_slider"
+PRESET_ID = f"{PAGE_NAME}_preset"
+CUSTOM_MONTHS_ID = f"{PAGE_NAME}_custom_months"
+CUSTOM_WRAP_ID = f"{PAGE_NAME}_custom_wrap"
 SHOW_BY_ID = f"{PAGE_NAME}_show_by"
 MAIN_GRAPH_ID = f"{PAGE_NAME}_graph_main"
 BUMP_GRAPH_ID = f"{PAGE_NAME}_graph_bump"
@@ -49,35 +53,61 @@ COMPOSITION_TITLE_ID = f"{PAGE_NAME}_composition_title"
 ROW_ID = f"{PAGE_NAME}_row"
 
 
+def handle_limits(preset, custom_months):
+    return 1, max(1, min(12, int(custom_months or 6))) if preset == "custom" else int(preset or 6)
+
+
+def create_presets_month(input_list):
+    custom = [{"label": "Custom", "value": "custom"}]
+    result = [{"label": f"{num} months", "value": str(num)} for num in input_list]
+    return result + custom
+
+
+def format_month_range(months):
+    return f"{months.min()} to {months.max()}"
+
+
 def months_trend_layout():
     card_page = create_card("Watch Activity For Each Selected Month")
 
-    slider = create_slider(id=SLIDER_ID, min_value=1, max_value=12, value=[1, 4], is_range=True)
+    preset_filter = \
+    create_radio_group(
+        id=PRESET_ID,
+        data=create_presets_month([3, 6, 9, 12]),
+        default_value="6"
+    )
 
     show_by_dropdown = create_dropdown(
         id=SHOW_BY_ID,
         text="Show By",
         options=["Category", "Video Type"],
         value="Category",
-        size=4,
-        as_row=True
+        size=6,
+        as_row=False
     )
 
+    custom_number_col = html.Div(
+        create_number_input(
+            id=CUSTOM_MONTHS_ID,
+            name="Past months (1 to 12)",
+            value=6,
+            size=12
+        ),
+        id=CUSTOM_WRAP_ID,
+        className="col-md-6",
+        style={"display": "none"}
+    )
+    row = create_row([show_by_dropdown, custom_number_col])
     download_button = create_button(id=DOWNLOAD_BUTTON_ID)
     accordion = create_accordion(id=ACCORDION_ID)
-    details = create_filter_details(
-        row_list=[
-            slider,
-            show_by_dropdown
-        ]
-    )
+    details = create_filter_details(row_list=[preset_filter, row])
 
     graphs = \
         [
             create_wrapping_card("Busiest months", MAIN_GRAPH_ID, 12),
             create_wrapping_card("Rank changes by month", BUMP_GRAPH_ID, 12, title_id=BUMP_TITLE_ID),
             create_wrapping_card("By category", COMPOSITION_GRAPH_ID, 7, title_id=COMPOSITION_TITLE_ID),
-            create_wrapping_card("Ranked by month", RANKING_GRAPH_ID, 5),
+            create_wrapping_card("Ranked by month", RANKING_GRAPH_ID, 5)
         ]
 
     return html.Div([
@@ -143,9 +173,11 @@ def build_months_trend(lower, upper, chosen):
         ), height=340
     )
 
-    stats = [
-        create_block(label="Total Number of Videos", value=df_total, size=6),
-        create_block(label="Average Number of Videos Per Month", value=df_avg, size=6)
+    stats = \
+    [
+        create_block(label="Date Range", value=format_month_range(main_df["Month"]), size=4),
+        create_block(label="Total Number of Videos", value=df_total, size=4),
+        create_block(label="Average Number of Videos Per Month", value=df_avg, size=4)
     ]
 
     accordion = \
@@ -161,6 +193,14 @@ def build_months_trend(lower, upper, chosen):
 
 
 @callback(
+    Output(CUSTOM_WRAP_ID, "style"),
+    Input(PRESET_ID, "value")
+)
+def toggle_custom_months(preset):
+    return {"display": "block" if preset == "custom" else "none"}
+
+
+@callback(
     Output(MAIN_GRAPH_ID, "figure"),
     Output(BUMP_GRAPH_ID, "figure"),
     Output(COMPOSITION_GRAPH_ID, "figure"),
@@ -169,23 +209,25 @@ def build_months_trend(lower, upper, chosen):
     Output(ROW_ID, "children"),
     Output(BUMP_TITLE_ID, "children"),
     Output(COMPOSITION_TITLE_ID, "children"),
-    Input(SLIDER_ID, "value"),
+    Input(PRESET_ID, "value"),
+    Input(CUSTOM_MONTHS_ID, "value"),
     Input(SHOW_BY_ID, "value")
 )
-def update_graph(limit, chosen):
-    lower, upper = limit
+def update_graph(preset, custom_months, chosen):
+    lower, upper = handle_limits(preset, custom_months)
     return build_months_trend(lower, upper, chosen)
 
 
 @callback(
     Output(DOWNLOAD_ID, "data"),
     Input(DOWNLOAD_BUTTON_ID, "n_clicks"),
-    State(SLIDER_ID, "value"),
+    State(PRESET_ID, "value"),
+    State(CUSTOM_MONTHS_ID, "value"),
     State(SHOW_BY_ID, "value"),
     prevent_initial_call=True
 )
-def download_month_trend_csv(_, limit, chosen):
-    lower, upper = limit
+def download_month_trend_csv(_, preset, custom_months, chosen):
+    lower, upper = handle_limits(preset, custom_months)
     result= months_trend_result(lower, upper, chosen)
 
     return dcc.send_data_frame(

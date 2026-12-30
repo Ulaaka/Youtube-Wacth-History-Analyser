@@ -250,3 +250,51 @@
     --Dash-Fill-Primary-Active:#2a364c; --Dash-Fill-Disabled:#2a364c;
     --Dash-Shading-Strong:rgb(0 0 0 / .6); --Dash-Shading-Weak:rgb(0 0 0 / .4);
   }
+
+  .radio-group .form-check {
+    margin: 0;
+    padding: 0;
+  }
+  
+  .radio-group .btn-group > .form-check:not(:last-child) > .btn {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  
+  .radio-group .btn-group > .form-check:not(:first-child) > .btn {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+    margin-left: -1px;
+  }
+  
+  .radio-group .btn-outline-primary {
+    --bs-btn-color: var(--text);
+    --bs-btn-bg: var(--card-bg);
+    --bs-btn-border-color: var(--control-border);
+    --bs-btn-hover-color: var(--text);
+    --bs-btn-hover-bg: var(--hover);
+    --bs-btn-hover-border-color: var(--accent);
+    --bs-btn-active-color: var(--on-accent);
+    --bs-btn-active-bg: var(--fill);
+    --bs-btn-active-border-color: var(--fill);
+  }
+  
+  .radio-group .btn-check:checked + .btn,
+  .radio-group .btn.active {
+    background-color: var(--fill);
+    border-color: var(--fill);
+    color: var(--on-accent);
+    z-index: 1;
+  }
+  
+  .radio-group .btn-check:checked + .btn:hover,
+  .radio-group .btn.active:hover {
+    background-color: var(--fill-hover);
+    border-color: var(--fill-hover);
+    color: var(--on-accent);
+  }
+
+  .filter-row>.row {
+    width:auto;
+    margin:calc(-1 * var(--bs-gutter-y)) calc(-.5 * var(--bs-gutter-x)) 0;
+  }
