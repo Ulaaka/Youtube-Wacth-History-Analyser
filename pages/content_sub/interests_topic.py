@@ -1,18 +1,17 @@
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dcc, html
-from utils.helpers import create_id_name, get_query
-
-from visual import (
-    create_accordion,
-    create_card,
-    create_date_range,
+from utils.helpers import create_id_name
+from queries.container import get_query
+from visual.basic_graphs import create_pie_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
     create_button,
+    create_date_range,
     create_dropdown,
-    create_slider,
     create_filter_details,
-    create_pie_graph,
-    create_table
+    create_slider
 )
+
 
 
 PAGE_NAME = "interests"
@@ -31,7 +30,8 @@ VIDEO_TYPES = ["All", "Video", "Reel", "Unavailable"]
 
 
 def interests_layout():
-    categories_size = get_query().distinct_categories()
+    query = get_query()
+    categories_size = query.overview.distinct_categories()
 
     card_page = create_card("Video Category Count During Selected Period")
 
@@ -39,8 +39,8 @@ def interests_layout():
 
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.base.first_day(),
+        last_day=query.base.last_day(),
         as_row=False
     )
 
@@ -85,7 +85,7 @@ def interests_layout():
 def update_table(value, start_date, end_date, video_type):
     video_type = None if video_type == "All" else video_type.lower()
 
-    df = get_query().interest_analysis(
+    df = get_query().overview.interest_analysis(
         limit=value,
         video_type=video_type,
         lower_range=start_date,
@@ -114,7 +114,7 @@ def update_table(value, start_date, end_date, video_type):
 def download_category_count_csv(_, value, start_date, end_date, video_type):
     video_type = None if video_type == "All" else video_type.lower()
 
-    df = get_query().interest_analysis(
+    df = get_query().overview.interest_analysis(
         limit=value,
         video_type=video_type,
         lower_range=start_date,

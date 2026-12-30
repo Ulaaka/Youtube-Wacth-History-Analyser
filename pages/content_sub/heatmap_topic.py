@@ -1,18 +1,17 @@
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dcc, html
 from main.html_parser import category_mapping
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
-
-from visual import (
-    create_accordion,
-    create_card,
+from visual.advanced_graphs import create_calendar_heatmap_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
     create_button,
     create_dropdown,
-    create_filter_panel,
-    create_calendar_heatmap_graph,
-    create_table
+    create_filter_panel
 )
+
 
 PAGE_NAME = "heatmap"
 name_dict = create_id_name(page_name=PAGE_NAME)
@@ -30,7 +29,7 @@ VIDEO_TYPES = ["All", "Video", "Reel", "Unavailable"]
 
 
 def heatmap_layout():
-    years = get_query().all_years()
+    years = get_query().base.all_years()
 
     card_page = create_card("Watch Activity Heatmap For Selected Year")
 
@@ -77,7 +76,7 @@ def heatmap_layout():
 
 @user_cache
 def heatmap_result(year, video_category, video_type):
-    df = get_query().calendar_heatmap_generic(
+    df = get_query().overview.calendar_heatmap_generic(
         year=year,
         video_category=video_category,
         video_type=video_type,

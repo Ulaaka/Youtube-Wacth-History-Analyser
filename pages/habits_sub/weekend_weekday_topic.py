@@ -1,21 +1,23 @@
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dcc, html
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
-from visual import create_wrapping_card, style_graph
-
-from visual import (
+from visual.theme import  style_graph
+from visual.basic_graphs import create_dot_graph, create_pie_graph
+from visual.components import (
     create_accordion,
-    create_card,
-    create_date_range,
-    create_button,
-    create_dropdown,
-    create_filter_panel,
-    create_dot_graph,
-    create_table,
-    create_pie_graph,
     create_block,
-    create_stats_card
+    create_card,
+    create_stats_card,
+    create_table,
+    create_wrapping_card
+)
+from visual.inputs import (
+    create_button,
+    create_date_range,
+    create_dropdown,
+    create_filter_panel
 )
 
 
@@ -35,11 +37,11 @@ ROW_ID = f"{PAGE_NAME}_graph_row"
 
 def weekend_weekday_layout():
     card_page = create_card("Comparison of Weekday and Weekend During Selected Period")
-
+    query = get_query()
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.base.first_day(),
+        last_day=query.base.last_day(),
         as_row=False
     )
 
@@ -77,7 +79,7 @@ def weekend_weekday_layout():
 
 @user_cache
 def weekend_weekday_result(category_or_type, start_date, end_date):
-    return get_query().weekday_vs_weekend_alternative(
+    return get_query().activity.weekday_vs_weekend_alternative(
         category_or_type=category_or_type,
         lower_range=start_date,
         upper_range=end_date

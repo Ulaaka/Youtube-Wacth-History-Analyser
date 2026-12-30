@@ -1,8 +1,13 @@
 import pandas as pd
 import numpy as np
-
+from .base_queries import BaseQueries
 
 class RecordQueries:
+    def __init__(self, db, user_id):
+        base = BaseQueries(db, user_id)
+        self.base = base
+        self.con = base.con
+        self.day_order = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
     def streak_analysis(self, limit = 20, lower_range=None, upper_range=None):
         """
@@ -13,7 +18,7 @@ class RecordQueries:
         :return df: Filtered dataframe to the given args
         """
 
-        time_query , params = self.date_range_handler(lower_range, upper_range, as_dataframe=False)
+        time_query , params = self.base.date_range_handler(lower_range, upper_range, as_dataframe=False)
 
         sql = f"""
             SELECT
@@ -35,7 +40,7 @@ class RecordQueries:
         """
 
         df = self.con.execute(sql, params).df().rename(columns = {'streak_start' : 'Start', 'streak_end' : 'End', 'streak' : 'Total Days'})
-        return self.add_index_col(df=df, video_limit=limit)
+        return self.base.add_index_col(df=df, video_limit=limit)
 
     def longest_rabbit_hole(self, lower_range=None, upper_range=None):
         """
@@ -49,8 +54,8 @@ class RecordQueries:
         :return first_video_stamp: Timestamp of the first video of the session
         """
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
-        df = self.create_session_groups(df)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.create_session_groups(df)
 
         result = df[df["group"] == df["group"].value_counts().idxmax()].drop(columns = ['diff_mins', 'group', 'historyID']).sort_values("time_stamp", ascending=True)
         result = result.rename(columns = {'video_url' : 'Video URL', 'video_name' : 'Name',
@@ -75,8 +80,8 @@ class RecordQueries:
         Finds average number of videos watched per session
         """
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
-        df = self.create_session_groups(df)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.create_session_groups(df)
 
         if video_type:
             df = df[df['video_type'] == video_type]
@@ -98,7 +103,7 @@ class RecordQueries:
 
             chosen = "video_category" if category_or_type == "Category" else "video_type"
 
-            df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+            df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
             df["time_stamp"] = pd.to_datetime(df["time_stamp"])
             df["date"] = df["time_stamp"].dt.date
             df["week_day"] = df["time_stamp"].dt.day_name()
@@ -143,7 +148,7 @@ class RecordQueries:
         """
         chosen = "video_category" if category_or_type == "Category" else "video_type"
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
 
         df['time_stamp'] = df['time_stamp'].dt.normalize()
 
@@ -175,6 +180,3 @@ class RecordQueries:
                 .sort_values("Sub Count", ascending=False)
         )
         return result, selected_total.sort_values("Sub Count", ascending = False), dropped.sum(), np.ceil(dropped.mean())
-
-    def binge_watch_detection(self, lower_range=None, upper_range=None):
-        pass

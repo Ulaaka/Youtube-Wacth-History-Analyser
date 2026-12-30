@@ -2,25 +2,31 @@ import dash_bootstrap_components as dbc
 
 from dash import Input, Output, State, callback, dcc, html
 
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
 
-from visual import (
-    create_stacked_bar_graph,
+from visual.advanced_graphs import create_bump_graph
+from visual.basic_graphs import (
+    create_horizontal_bar_graph,
+    create_pie_graph,
+    create_stacked_bar_graph
+)
+from visual.components import (
     create_accordion,
+    create_block,
     create_card,
+    create_table,
+    create_wrapping_card
+)
+from visual.inputs import (
     create_button,
     create_dropdown,
-    create_slider,
     create_filter_details,
-    create_table,
-    create_wrapping_card,
-    create_pie_graph,
-    create_horizontal_bar_graph,
-    create_bump_graph,
-    create_block,
-    style_graph
+    create_slider
 )
+from visual.theme import style_graph
+
 
 
 PAGE_NAME = "weeks_trend"
@@ -46,7 +52,7 @@ ROW_ID = f"{PAGE_NAME}_row"
 def weeks_trend_layout():
     card_page = create_card("Watch Activity For Each Selected Week")
 
-    slider = create_slider(id=SLIDER_ID, min_value=1, max_value=26, value=7)
+    slider = create_slider(id=SLIDER_ID, min_value=1, max_value=26, increment=1 ,value=[1, 7], is_range = True)
 
     show_by_dropdown = create_dropdown(
         id=SHOW_BY_ID,
@@ -89,16 +95,17 @@ def weeks_trend_layout():
 
 
 @user_cache
-def weeks_trend_result(chosen, limit):
-    return get_query().weekly_trend_updated(
+def weeks_trend_result(lower_limit, upper_limit, chosen):
+    return get_query().trends.weekly_trend_updated(
         category_or_type=chosen,
-        limit=limit
+        lower_limit = lower_limit,
+        upper_limit = upper_limit
     )
 
 
 @user_cache
-def build_weeks_trend(limit, chosen):
-    main_df, composition_df, ranking_df, df_total, df_avg, highlight = weeks_trend_result(chosen, limit)
+def build_weeks_trend(lower_limit, upper_limit, chosen):
+    main_df, composition_df, ranking_df, df_total, df_avg, highlight = weeks_trend_result(lower_limit, upper_limit, chosen)
 
     figure_main = style_graph(create_stacked_bar_graph(
         main_df,
@@ -164,7 +171,8 @@ def build_weeks_trend(limit, chosen):
     Input(SHOW_BY_ID, "value")
 )
 def update_graph(limit, chosen):
-    return build_weeks_trend(limit, chosen)
+    lower_limit, upper_limit = limit
+    return build_weeks_trend(lower_limit, upper_limit, chosen)
 
 
 @callback(
@@ -175,10 +183,11 @@ def update_graph(limit, chosen):
     prevent_initial_call=True
 )
 def download_week_trend_csv(_, limit, chosen):
-    main_df, _, _, _, _ = weeks_trend_result(chosen, limit)
+    lower, upper = limit
+    result = weeks_trend_result(lower, upper, chosen)
 
     return dcc.send_data_frame(
-        main_df.to_csv,
-        f"week_trend_{limit}_weeks.csv",
+        result[0].to_csv,
+        f"week_trend_weeks.csv",
         index=False
     )

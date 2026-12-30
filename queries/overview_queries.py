@@ -1,8 +1,15 @@
 import re
 import pandas as pd
-
+from .base_queries import BaseQueries
 
 class OverviewQueries:
+    def __init__(self, db, user_id):
+        base = BaseQueries(db, user_id)
+        self.base = base
+        self.user_id = user_id
+        self.history_table = base.history_table
+        self.con = base.con
+        self.USER_FILTER = base.USER_FILTER
 
     def calendar_heatmap(self, year, month, video_category = None, video_type = None):
         """
@@ -138,7 +145,7 @@ class OverviewQueries:
             .rename_axis('Hour')
         )
 
-        return self.add_index_col(df=df), pivoted
+        return self.base.add_index_col(df=df), pivoted
 
     def interest_analysis(self, limit = 20, video_type=None, lower_range = None, upper_range = None):
         """
@@ -148,7 +155,8 @@ class OverviewQueries:
         :param upper_range:  If given, defines the upper range of dates to consider
         :return df: Filtered dataframe to the given args
         """
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
 
         if video_type:
             df = df[df['video_type'] == video_type]
@@ -157,7 +165,7 @@ class OverviewQueries:
                 .rename(columns = {'video_category' : 'Category', 'size' : 'Total Count'})\
                 .sort_values('Total Count', ascending = False)
 
-        return self.add_index_col(df=df, video_limit=limit)
+        return self.base.add_index_col(df=df, video_limit=limit)
 
     def distinct_categories(self):
         """

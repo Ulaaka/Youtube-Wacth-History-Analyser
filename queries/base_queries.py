@@ -15,17 +15,8 @@ class BaseQueries:
         self.db = db
         self.con = db.con.cursor()
         self.user_id = user_id
-
-        self.quarter_month_map = {
-            1: [1, 2, 3],
-            2: [4, 5, 6],
-            3: [7, 8, 9],
-            4: [10, 11, 12]
-        }
         self.month_order = ['January', 'February', 'March', 'April', 'May', 'June',
                     'July', 'August', 'September', 'October', 'November', 'December']
-
-        self.day_order = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
     @property
     def history_table(self):

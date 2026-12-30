@@ -1,25 +1,30 @@
 import dash_bootstrap_components as dbc
 
 from dash import Input, Output, State, callback, dcc, html
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
 
-from visual import (
-    create_stacked_bar_graph,
-    create_accordion,
-    create_card,
-    create_date_range,
-    create_button,
-    create_dropdown,
-    create_slider,
-    create_filter_details,
-    create_pie_graph,
-    create_table,
+from visual.basic_graphs import (
     create_horizontal_bar_graph,
-    create_block,
-    create_wrapping_card,
-    style_graph
+    create_pie_graph,
+    create_stacked_bar_graph
 )
+from visual.components import (
+    create_accordion,
+    create_block,
+    create_card,
+    create_table,
+    create_wrapping_card
+)
+from visual.inputs import (
+    create_button,
+    create_date_range,
+    create_dropdown,
+    create_filter_details,
+    create_slider
+)
+from visual.theme import style_graph
 
 PAGE_NAME = "busiest_days"
 name_dict = create_id_name(page_name=PAGE_NAME)
@@ -48,11 +53,11 @@ def busiest_days_layout():
     )
 
     slider = create_slider(id=SLIDER_ID, min_value=5, max_value=20, value=10)
-
+    query = get_query()
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.base.first_day(),
+        last_day=query.base.last_day(),
         as_row=False
     )
 
@@ -103,7 +108,7 @@ def busiest_days_layout():
 
 @user_cache
 def busiest_days_result(chosen, limit, start_date, end_date, weekday):
-    return get_query().the_busiest_day(
+    return get_query().records.the_busiest_day(
         category_or_type=chosen,
         limit=limit,
         lower_range=start_date,

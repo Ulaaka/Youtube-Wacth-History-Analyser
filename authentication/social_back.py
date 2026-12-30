@@ -1,9 +1,11 @@
 
 import secrets, requests
 from decouple import config
-from flask import Blueprint, redirect, request, session
-from queries import userQueries
 from queries.query_connection import db
+from queries.users import userQueries
+
+from flask import Blueprint, redirect, request, session
+
 from dash_social_signin import (
     build_authorize_url,
     build_pkce_challenge,

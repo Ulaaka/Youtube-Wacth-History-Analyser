@@ -3,19 +3,19 @@ import dash_bootstrap_components as dbc
 from dash import html, dcc, callback, Output, Input, State
 
 from main.html_parser import category_mapping
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
 
-from visual import (
-    create_table,
-    create_clock_graph,
+from visual.advanced_graphs import create_clock_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
+    create_button,
     create_date_range,
     create_dropdown,
-    create_button,
-    create_accordion,
-    create_card,
     create_filter_panel
 )
+
 
 
 PAGE_NAME = "time_day"
@@ -33,11 +33,11 @@ DOWNLOAD_ID = name_dict["download"]
 def time_day_layout():
 
     card = create_card("Watch Activity For Each Hour Given Selected Duration")
-
+    query = get_query()
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.base.first_day(),
+        last_day=query.base.last_day(),
         as_row=False
     )
 
@@ -80,7 +80,7 @@ def time_day_layout():
 
 @user_cache
 def time_day_result(start_date, end_date, video_type, video_category):
-    return get_query().time_of_the_day(
+    return get_query().activity.time_of_the_day(
         lower_range=start_date,
         upper_range=end_date,
         video_type=video_type,

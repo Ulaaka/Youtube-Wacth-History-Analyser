@@ -1,16 +1,11 @@
 from dash import Input, Output, State, callback, dash_table, dcc, html
 import dash_bootstrap_components as dbc
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
-
-from visual import (
-    TABLE_STYLE,
-    create_card,
-    create_date_range,
-    create_button,
-    create_filter_panel,
-    create_table
-)
+from visual.components import create_card, create_table
+from visual.inputs import create_button, create_date_range, create_filter_panel
+from visual.theme import TABLE_STYLE
 
 
 PAGE_NAME = "unavailable"
@@ -26,11 +21,11 @@ TABLE_ID = f"{PAGE_NAME}_table"
 
 def unavailable_layout():
     card_page = create_card("Unavailable Videos During Selected Period")
-
+    query = get_query()
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day()
+        first_day=query.base.first_day(),
+        last_day=query.base.last_day()
     )
 
     download_button = create_button(id=DOWNLOAD_BUTTON_ID)
@@ -52,7 +47,7 @@ def unavailable_layout():
 
 @user_cache
 def unavailable_result(start_date, end_date):
-    return get_query().unavailable_videos(
+    return get_query().videos.unavailable_videos(
         lower_range=start_date,
         upper_range=end_date
     )

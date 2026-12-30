@@ -1,37 +1,57 @@
 import pandas as pd
 import numpy as np
+from .base_queries import BaseQueries
 
 class TrendQueries:
-
-    def last_days_trend(self, category_or_type, limit = 7):
+    def __init__(self, db, user_id):
+        base = BaseQueries(db, user_id)
+        self.base = base
+        self.user_id = user_id
+        self.history_table = base.history_table
+        self.con = base.con
+        self.USER_FILTER = base.USER_FILTER
+        self.quarter_month_map = {
+            1: [1, 2, 3],
+            2: [4, 5, 6],
+            3: [7, 8, 9],
+            4: [10, 11, 12]
+        }
+    def last_days_trend(self, category_or_type, lower_limit, upper_limit):
         """
-        Finds the trend for the 7 days
-        :param category_or_type: Defines whether to show the graph in terms of categories or video types
-        :param limit: Defines the number of latest days to show
-        :return df: Main, composition and ranking dataframes
+        Finds the daily trend between two day positions (1 = last day in the history)
+        :param category_or_type: "Category" to group by video category, otherwise video type
+        :param lower_limit: newest day to include (inclusive)
+        :param upper_limit: oldest day to include (inclusive)
+        :return: main, composition and ranking dataframes, total count,
+                 average daily count (rounded up) and top 5 highlight
         """
 
         chosen = "video_category" if category_or_type == "Category" else "video_type"
 
-        df = self.history_table.copy()
-
-        last_day = self.last_day()
-        if last_day is None:
+        def empty_result():
             return (
                 pd.DataFrame(columns=['Date', 'Day of Week', category_or_type, 'Sub Count', 'Total Count', 'Rank']),
                 pd.DataFrame(columns=[category_or_type, 'Total Count']),
                 pd.DataFrame(columns=['Date', 'Total Count']),
                 0,
-                0
+                0,
+                pd.Series(name=category_or_type, dtype=object)
             )
 
+        last_day = self.base.last_day()
+        if last_day is None:
+            return empty_result()
+
+        df = self.history_table.copy()
         df['time_stamp'] = df['time_stamp'].dt.normalize()
 
-        df = pd.merge(
-                pd.DataFrame(pd.date_range(last_day - pd.Timedelta(days=limit - 1), last_day), columns=['time_stamp']),
-                df,
-                on = 'time_stamp'
-        )
+        last_day = pd.Timestamp(last_day).normalize()
+        start_day = last_day - pd.Timedelta(days=upper_limit - 1)
+        end_day = last_day - pd.Timedelta(days=lower_limit - 1)
+
+        df = df[df['time_stamp'].between(start_day, end_day)].copy()
+        if df.empty:
+            return empty_result()
 
         df["week_day"] = df["time_stamp"].dt.day_name()
         daily = df.groupby(["time_stamp", "week_day", chosen]).size().reset_index(name="type_count")
@@ -39,27 +59,26 @@ class TrendQueries:
         daily["total_count"] = daily.groupby("time_stamp")["type_count"].transform("sum")
         daily["time_stamp"] = daily["time_stamp"].dt.strftime("%Y-%m-%d")
         result = daily.rename(columns={"time_stamp": "Date", "week_day": "Day of Week",
-                                    chosen: category_or_type,   "type_count": "Sub Count",
-                                    "total_count": "Total Count"
-                                    })\
-                    .sort_values('Date').reset_index(drop = True)
+                                       chosen: category_or_type, "type_count": "Sub Count",
+                                       "total_count": "Total Count"})\
+                      .sort_values('Date').reset_index(drop=True)
 
         result["Rank"] = result.groupby("Date")["Sub Count"].rank(method="first", ascending=False).astype(int)
 
-        last_day_str = df.sort_values("time_stamp")["time_stamp"].iloc[-1].strftime("%Y-%m-%d")
-        highlight = result[result["Date"] == last_day_str].sort_values("Rank").head(5)[category_or_type]
+        latest_date = result["Date"].max()
+        highlight = result[result["Date"] == latest_date].sort_values("Rank").head(5)[category_or_type]
 
-        category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
-                    .rename(columns = {'Sub Count' : 'Total Count'})\
-                    .sort_values('Total Count', ascending = False)
+        category_or_type_result = result.groupby(category_or_type, as_index=False)["Sub Count"].sum()\
+                    .rename(columns={'Sub Count': 'Total Count'})\
+                    .sort_values('Total Count', ascending=False)
 
-        ranking_result = result.groupby("Date", as_index = False)["Sub Count"].sum()\
-                    .rename(columns = {'Sub Count' : 'Total Count'})\
-                    .sort_values('Total Count', ascending = False)
+        ranking_result = result.groupby("Date", as_index=False)["Sub Count"].sum()\
+                    .rename(columns={'Sub Count': 'Total Count'})\
+                    .sort_values('Total Count', ascending=False)
 
-        dropped = ranking_result["Total Count"]
+        totals = ranking_result["Total Count"]
 
-        return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()), highlight
+        return result, category_or_type_result, ranking_result, totals.sum(), np.ceil(totals.mean()), highlight
 
     def daily_trend(self, category_or_type, current_date):
         """
@@ -88,9 +107,9 @@ class TrendQueries:
             .rename_axis('Hour')
         )
 
-        return self.add_index_col(df=df), pivoted
+        return self.base.add_index_col(df=df), pivoted
 
-    def weekly_trend_updated(self, category_or_type, limit = 4):
+    def weekly_trend_updated(self, category_or_type, lower_limit, upper_limit):
         """
         Finds the trend over the last given number of weeks
         :param category_or_type: Defines whether to show the graph in terms of categories or video types
@@ -108,8 +127,7 @@ class TrendQueries:
         df['Week'] = df['first_day'].astype(str) + ' - ' +(df['first_day'] + pd.Timedelta(days=6)).astype(str)
 
         df['ranked'] = df['first_day'].rank(method = 'dense', ascending = False)
-
-        df = df[df['ranked'] <= limit]
+        df = df[(df['ranked'] <= upper_limit) & (df['ranked'] >= lower_limit)]
 
         daily = df.groupby(['Week', chosen], as_index = False).size().rename(columns = {"size" : "type_count"})
         daily["total_count"] = daily.groupby(['Week'])['type_count'].transform('sum')
@@ -125,8 +143,8 @@ class TrendQueries:
 
         main_result["Rank"] = main_result.groupby("Week")["Sub Count"].rank(method="first", ascending=False).astype(int)
 
-        last_week = df[df["ranked"] == 1]["Week"].drop_duplicates()[0]
-        highlight = main_result[main_result["Week"] == last_week].sort_values("Rank").head(5)[category_or_type]
+        latest_week = main_result["Week"].max()
+        highlight = main_result[main_result["Week"] == latest_week].sort_values("Rank").head(5)[category_or_type]
 
         category_or_type_result = df.groupby(chosen, as_index = False).size()\
                     .rename(columns = {chosen : category_or_type, 'size' : 'Total Count'})\
@@ -140,7 +158,7 @@ class TrendQueries:
 
         return main_result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()), highlight
 
-    def monthly_trend_updated(self, category_or_type, limit = 4):
+    def monthly_trend_updated(self, category_or_type, lower_limit, upper_limit):
         """
         Finds the trend over the last given number of months
         :param category_or_type: Defines whether to show the graph in terms of categories or video types
@@ -155,7 +173,8 @@ class TrendQueries:
 
         df['ranked'] =  df['Month'].rank(method = 'dense', ascending = False)
 
-        df = df[df['ranked'] <= limit]
+        # rank will not be needed
+        df = df[(df['ranked'] <= upper_limit) & (df['ranked'] >= lower_limit)]
         daily = df.groupby(['Month', chosen]).size().reset_index(name="type_count")
 
         daily["total_count"] = daily.groupby(['Month'])['type_count'].transform('sum')
@@ -170,8 +189,8 @@ class TrendQueries:
 
         result["Rank"] = result.groupby("Month")["Sub Count"].rank(method="first", ascending=False).astype(int)
 
-        last_month = df[df["ranked"] == 1]["Month"].drop_duplicates()[0]
-        highlight = result[result["Month"] == last_month].sort_values("Rank").head(5)[category_or_type]
+        latest_week = result["Month"].max()
+        highlight = result[result["Month"] == latest_week].sort_values("Rank").head(5)[category_or_type]
 
         category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
                     .rename(columns = {'Sub Count' : 'Total Count'})\
@@ -327,7 +346,7 @@ class TrendQueries:
         THRESHOLD = 100
 
         df = self.history_table.copy()
-        df = df.assign(Year=df['time_stamp'].dt.year, Month=pd.Categorical(df['time_stamp'].dt.month_name(), categories=self.month_order, ordered=True))
+        df = df.assign(Year=df['time_stamp'].dt.year, Month=pd.Categorical(df['time_stamp'].dt.month_name(), categories=self.base.month_order, ordered=True))
 
         df = df[df['Year'] == year] if year else df
         df = df[df["video_type"] == video_type] if video_type else df

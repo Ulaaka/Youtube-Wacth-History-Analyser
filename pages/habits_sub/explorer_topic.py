@@ -1,18 +1,17 @@
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dash_table, dcc, html
 from main.html_parser import category_mapping
-from utils.helpers import create_id_name, get_query
-
-from visual import (
-    TABLE_STYLE,
-    create_card,
-    create_date_range,
+from utils.helpers import create_id_name
+from queries.container import get_query
+from visual.components import create_card, create_table
+from visual.inputs import (
     create_button,
+    create_date_range,
     create_dropdown,
-    create_table,
     create_filter_details,
     create_number_input
 )
+from visual.theme import TABLE_STYLE
 
 
 PAGE_NAME = "explorer"
@@ -35,11 +34,11 @@ TIMES_OF_DAY = ["All", "Morning", "Afternoon", "Evening", "Night"]
 
 def explorer_layout():
     card_page = create_card("Explore Your Data")
-
+    query = get_query()
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.base.first_day(),
+        last_day=query.base.last_day(),
         as_row=False
     )
 
@@ -108,7 +107,7 @@ def update_table(start_date, end_date, limit, time, video_category, video_type, 
     video_type = None if video_type == "All" else video_type.lower()
     time = None if time == "All" else time.lower()
 
-    df = get_query().date_type_time_func(
+    df = get_query().activity.date_type_time_func(
         limit=limit,
         video_type=video_type,
         video_category=video_category,
@@ -144,7 +143,7 @@ def download_explorer_csv(_, start_date, end_date, limit, time, video_category, 
     video_type = None if video_type == "All" else video_type.lower()
     time = None if time == "All" else time.lower()
 
-    df = get_query().date_type_time_func(
+    df = get_query().activity.date_type_time_func(
         limit=limit,
         video_type=video_type,
         video_category=video_category,

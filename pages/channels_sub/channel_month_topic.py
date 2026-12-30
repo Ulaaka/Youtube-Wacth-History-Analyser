@@ -1,16 +1,10 @@
 import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc
 from dash import Input, Output, callback, dcc, html
-from utils.helpers import create_id_name, get_query
-
-from visual import (
-    create_card,
-    create_button,
-    create_table,
-    create_timeline_channel,
-    create_accordion,
-    create_scroll_area
-)
+from utils.helpers import create_id_name
+from queries.container import get_query
+from visual.inputs import create_button
+from visual.components import create_card, create_table, create_timeline_channel, create_accordion, create_scroll_area
 
 
 PAGE_NAME = "channel_month"
@@ -47,7 +41,7 @@ def channel_month_layout():
     Output(ACCORDION_ID, "children")
 )
 def update_table():
-    df = get_query().most_watched_channel_per_month()
+    df = get_query().channels.most_watched_channel_per_month()
 
     scroll = create_timeline_channel(
         df,
@@ -71,7 +65,7 @@ def update_table():
     prevent_initial_call=True
 )
 def download_channel_month_csv(_):
-    df = get_query().most_watched_channel_per_month()
+    df = get_query().channels.most_watched_channel_per_month()
 
     return dcc.send_data_frame(
         df.to_csv,

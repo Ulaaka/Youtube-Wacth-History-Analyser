@@ -1,16 +1,14 @@
 import dash_bootstrap_components as dbc
 from dash import html, dcc, callback, Output, Input, State
 from main.html_parser import category_mapping
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
-
-from visual import (
-    create_stacked_bar_graph,
-    create_table,
-    create_card,
-    create_dropdown,
+from visual.basic_graphs import create_stacked_bar_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
     create_button,
-    create_accordion,
+    create_dropdown,
     create_filter_panel
 )
 
@@ -58,7 +56,7 @@ def format_trend_layout():
 
 @user_cache
 def format_trend_result(video_category):
-    return get_query().video_length_trend_over_month(
+    return get_query().videos.video_length_trend_over_month(
         video_category=video_category
     )
 
@@ -69,8 +67,6 @@ def build_format_trend(video_category):
         video_category = None
 
     df = format_trend_result(video_category)
-    df = df.copy()
-
     df = df.melt(
         id_vars="Video Type",
         var_name="Month",

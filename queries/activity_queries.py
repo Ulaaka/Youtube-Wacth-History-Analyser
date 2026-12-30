@@ -1,7 +1,13 @@
 import numpy as np
-
-
+from .base_queries import BaseQueries
 class ActivityQueries:
+    def __init__(self, db, user_id):
+        base = BaseQueries(db, user_id)
+        self.base = base
+        self.user_id = user_id
+        self.history_table = base.history_table
+        self.con = base.con
+        self.USER_FILTER = base.USER_FILTER
 
     def time_of_the_day(self, lower_range=None, upper_range=None, video_type=None, video_category = None):
         """
@@ -13,7 +19,7 @@ class ActivityQueries:
         :return df: Filtered dataframe to the given args
         """
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
         if video_type:
             df = df[df['video_type'] == video_type]
 
@@ -43,7 +49,7 @@ class ActivityQueries:
             "night": [i for i in range(21, 25)] + [i for i in range(1, 5)]
         }
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
         if video_type:
             df = df[df['video_type'] == video_type]
 
@@ -67,7 +73,7 @@ class ActivityQueries:
                             'time_stamp' : 'Timestamp'
                             })
 
-        return self.add_index_col(df=df, video_limit=limit)
+        return self.base.add_index_col(df=df, video_limit=limit)
 
     def weekday_vs_weekend(self, category_or_type, lower_range=None, upper_range=None):
         """
@@ -77,7 +83,7 @@ class ActivityQueries:
         :param lower_range: If given, defines the upper range of dates to consider
         :return df: Filtered dataframe to the given args
         """
-        time_query , params  = self.date_range_handler(lower_range, upper_range, as_dataframe=False)
+        time_query , params  = self.base.date_range_handler(lower_range, upper_range, as_dataframe=False)
 
         chosen = 'video_category' if category_or_type == 'Category' else 'video_type'
 
@@ -117,7 +123,7 @@ class ActivityQueries:
         :param lower_range: If given, defines the upper range of dates to consider
         :return df: Filtered dataframe to the given args
         """
-        time_query , params  = self.date_range_handler(lower_range, upper_range, as_dataframe=False)
+        time_query , params  = self.base.date_range_handler(lower_range, upper_range, as_dataframe=False)
 
         chosen = 'video_category' if category_or_type == 'Category' else 'video_type'
 

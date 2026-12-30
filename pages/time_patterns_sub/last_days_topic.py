@@ -2,25 +2,31 @@ import dash_bootstrap_components as dbc
 
 from dash import Input, Output, State, callback, dcc, html
 
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
 
-from visual import (
-    create_stacked_bar_graph,
+from visual.advanced_graphs import create_bump_graph
+from visual.basic_graphs import (
+    create_horizontal_bar_graph,
+    create_pie_graph,
+    create_stacked_bar_graph
+)
+from visual.components import (
     create_accordion,
+    create_block,
     create_card,
+    create_table,
+    create_wrapping_card
+)
+from visual.inputs import (
     create_button,
     create_dropdown,
-    create_slider,
     create_filter_details,
-    create_table,
-    create_wrapping_card,
-    create_pie_graph,
-    create_horizontal_bar_graph,
-    create_bump_graph,
-    create_block,
-    style_graph
+    create_slider
 )
+from visual.theme import style_graph
+
 
 
 PAGE_NAME = "last_days"
@@ -46,7 +52,7 @@ ROW_ID = f"{PAGE_NAME}_row"
 def last_days_layout():
     card_page = create_card("Watch Activity For Selected Last Days")
 
-    slider = create_slider(id=SLIDER_ID, min_value=1, max_value=30, value=7)
+    slider = create_slider(id=SLIDER_ID, min_value=1, max_value=30, value=[1, 7], is_range=True)
 
     show_by_dropdown = create_dropdown(
         id=SHOW_BY_ID,
@@ -89,16 +95,17 @@ def last_days_layout():
 
 
 @user_cache
-def last_days_result(chosen, limit):
-    return get_query().last_days_trend(
+def last_days_result(lower, upper, chosen):
+    return get_query().trends.last_days_trend(
         category_or_type=chosen,
-        limit=limit
+        lower_limit=lower,
+        upper_limit = upper
     )
 
 
 @user_cache
-def build_last_days(limit, chosen):
-    main_df, composition_df, ranking_df, df_total, df_avg, highlight= last_days_result(chosen, limit)
+def build_last_days(lower, upper, chosen):
+    main_df, composition_df, ranking_df, df_total, df_avg, highlight= last_days_result(lower, upper, chosen)
     main_df = main_df.copy()
 
     figure_main = style_graph(create_stacked_bar_graph(
@@ -166,7 +173,8 @@ def build_last_days(limit, chosen):
     Input(SHOW_BY_ID, "value")
 )
 def update_graph(limit, chosen):
-    return build_last_days(limit, chosen)
+    lower, upper = limit
+    return build_last_days(lower, upper, chosen)
 
 
 @callback(
@@ -177,10 +185,11 @@ def update_graph(limit, chosen):
     prevent_initial_call=True
 )
 def download_last_days_csv(_, limit, chosen):
-    main_df, _, _, _, _ = last_days_result(chosen, limit)
+    lower, upper = limit
+    result = last_days_result(lower, upper, chosen)
 
     return dcc.send_data_frame(
-        main_df.to_csv,
-        f"last_{limit}_days.csv",
+        result[0].to_csv,
+        f"last_days.csv",
         index=False
     )

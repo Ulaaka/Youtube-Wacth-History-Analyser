@@ -1,19 +1,19 @@
 import dash_bootstrap_components as dbc
 import pandas as pd
 from dash import Input, Output, State, callback, dcc, html
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
 
-from visual import (
-    create_accordion,
-    create_card,
-    create_date_range,
+from visual.advanced_graphs import create_streaks_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
     create_button,
-    create_slider,
+    create_date_range,
     create_filter_details,
-    create_streaks_graph,
-    create_table
+    create_slider
 )
+
 
 
 PAGE_NAME = "streaks"
@@ -31,11 +31,11 @@ def streaks_layout():
     card_page = create_card("Longest Streaks During Selected Period")
 
     slider = create_slider(id=SLIDER_ID, min_value=5, max_value=20, value=10)
-
+    query = get_query()
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day()
+        first_day=query.base.first_day(),
+        last_day=query.base.last_day()
     )
 
     download_button = create_button(id=DOWNLOAD_BUTTON_ID)
@@ -61,7 +61,7 @@ def streaks_layout():
 
 @user_cache
 def streaks_result(limit, start_date, end_date):
-    return get_query().streak_analysis(
+    return get_query().records.streak_analysis(
         limit=limit,
         lower_range=start_date,
         upper_range=end_date

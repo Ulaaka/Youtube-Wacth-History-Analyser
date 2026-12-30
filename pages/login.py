@@ -9,15 +9,15 @@ from flask import session
 from werkzeug.security import check_password_hash
 
 from utils.helpers import check_email_validity
-from queries import userQueries
+from queries.users import userQueries
 from queries.query_connection import db
-from visual import (
+from visual.components import create_paper
+from visual.inputs import (
     create_button,
     create_password_input,
-    create_text_input,
-    create_text_link,
-    create_paper
+    create_text_input
 )
+from visual.components import create_text_link
 
 dash.register_page(__name__, path="/login", name="Login")
 

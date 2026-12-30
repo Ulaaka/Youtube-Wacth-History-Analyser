@@ -1,20 +1,19 @@
 
 import dash_bootstrap_components as dbc
 from dash import html, dcc, callback, Output, Input, State
-from utils.helpers import create_id_name, get_query
-from queries.cache import user_cache
-from visual import (
-    create_table,
-    scatter_graph,
-    create_card,
-    create_date_range,
-    create_slider,
-    create_dropdown,
-    create_button,
-    create_accordion,
-    create_filter_details
-)
 from main.html_parser import category_mapping
+from utils.helpers import create_id_name
+from queries.container import get_query
+from queries.cache import user_cache
+from visual.basic_graphs import scatter_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
+    create_button,
+    create_date_range,
+    create_dropdown,
+    create_filter_details,
+    create_slider
+)
 
 
 PAGE_NAME = "favorite_words"
@@ -32,11 +31,11 @@ ACCORDION_ID = name_dict["accordion"]
 
 def favorite_words_layout():
     card = create_card(name="Favorite Words During Selected Period")
-
+    query = get_query().base
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.first_day(),
+        last_day=query.last_day(),
         as_row=False
     )
 
@@ -89,7 +88,7 @@ def favorite_words_layout():
 
 @user_cache
 def most_repeated_result(value, start_date, end_date, video_category, video_type):
-    return get_query().the_most_repeated_words(
+    return get_query().videos.the_most_repeated_words(
         limit=value,
         video_type=video_type,
         video_category=video_category,

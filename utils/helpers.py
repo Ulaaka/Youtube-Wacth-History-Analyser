@@ -1,12 +1,11 @@
 import random, re, hmac
 import pandas as pd
-
+from decouple import config
+from flask import  current_app
 from django.template.loader import render_to_string
 from django.core.mail import EmailMessage
-from decouple import config
-from flask import session, current_app
-from queries import QueryProcessorDuck
-from queries.query_connection import db
+
+
 
 def create_id_name(page_name):
     """
@@ -26,10 +25,6 @@ def create_id_name(page_name):
         "accordion",
     ]
     return {i: f"i_{page_name}_{i}" for i in visual_types}
-
-def get_query():
-    user_info = session.get("user_info")
-    return QueryProcessorDuck(db, user_info[-1])
 
 def check_email_validity(email):
     """

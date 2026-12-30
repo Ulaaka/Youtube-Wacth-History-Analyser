@@ -2,24 +2,29 @@ import dash_bootstrap_components as dbc
 
 from dash import Input, Output, State, callback, dcc, html
 
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
 
-from visual import (
-    create_stacked_bar_graph,
+from visual.advanced_graphs import create_bump_graph
+from visual.basic_graphs import (
+    create_horizontal_bar_graph,
+    create_pie_graph,
+    create_stacked_bar_graph
+)
+from visual.components import (
     create_accordion,
+    create_block,
     create_card,
+    create_table,
+    create_wrapping_card
+)
+from visual.inputs import (
     create_button,
     create_dropdown,
-    create_filter_panel,
-    create_table,
-    create_wrapping_card,
-    create_pie_graph,
-    create_horizontal_bar_graph,
-    create_bump_graph,
-    create_block,
-    style_graph
+    create_filter_panel
 )
+from visual.theme import style_graph
 
 
 PAGE_NAME = "years_trend"
@@ -81,7 +86,7 @@ def years_trend_layout():
 
 @user_cache
 def years_trend_result(chosen):
-    return get_query().yearly_trend_update(
+    return get_query().trends.yearly_trend_update(
         category_or_type=chosen
     )
 

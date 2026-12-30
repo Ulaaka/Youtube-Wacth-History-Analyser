@@ -1,8 +1,10 @@
 import pandas as pd
 import numpy as np
-
+from .base_queries import BaseQueries
 
 class ChannelQueries:
+    def __init__(self, db, user_id):
+        self.base = BaseQueries(db, user_id)
 
     def the_most_watched_channel_pareto(self, limit = 20, lower_range = None, upper_range = None):
         """
@@ -12,7 +14,7 @@ class ChannelQueries:
         :return df: Filtered dataframe to the given args with the addition of cumulative percentage
         """
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
 
         df = df.groupby(['channel_name', 'channel_url'], as_index = False).size()\
                 .rename(columns = {'channel_name' : 'Channel Name', 'channel_url' : "URL", 'size' : 'Total Watch'})\
@@ -31,13 +33,13 @@ class ChannelQueries:
         :return df: Filtered dataframe to the given args
         """
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
 
         df = df.groupby(['channel_name', 'channel_url', 'video_type'], as_index = False).size()\
                 .rename(columns = {'channel_name' : 'Channel Name', 'channel_url' : "URL", 'video_type': 'Type', 'size' : 'Total Watch'})\
                 .sort_values('Total Watch', ascending = False)
 
-        return self.add_index_col(df=df, video_limit=limit)
+        return self.base.add_index_col(df=df, video_limit=limit)
 
     def most_watched_channel_per_month(self, lower_range = None, upper_range = None):
         """
@@ -47,7 +49,7 @@ class ChannelQueries:
         :return df: Filtered dataframe to the given args
         """
 
-        time_query, params = self.date_range_handler(lower_range, upper_range, as_dataframe=False)
+        time_query, params = self.base.date_range_handler(lower_range, upper_range, as_dataframe=False)
 
         sql = f"""
             select month, channel_name, channel_url, total_watched, category
@@ -70,9 +72,9 @@ class ChannelQueries:
         """
 
 
-        df =  self.con.execute(sql, params).df().rename(columns = {'month' : 'Year - Month', 'channel_name' : 'Channel Name', 'channel_url' : 'Channel URL' , 'total_watched' : 'Total Watch', 'category' : 'Category'})
+        df =  self.base.con.execute(sql, params).df().rename(columns = {'month' : 'Year - Month', 'channel_name' : 'Channel Name', 'channel_url' : 'Channel URL' , 'total_watched' : 'Total Watch', 'category' : 'Category'})
 
-        return self.add_index_col(df=df)
+        return self.base.add_index_col(df=df)
 
     def the_longest_untouched_channel(self, limit = 20, lower_range=None, upper_range=None):
         """
@@ -84,8 +86,7 @@ class ChannelQueries:
         :return df: Filtered dataframe to the given args
         """
 
-        time_query , params = self.date_range_handler(lower_range, upper_range, as_dataframe=False)
-
+        time_query , params = self.base.date_range_handler(lower_range, upper_range, as_dataframe=False)
         custom_table = f"""
             SELECT COUNT(*) AS total_count, 
             MAX(time_stamp) AS last_watch,
@@ -106,11 +107,10 @@ class ChannelQueries:
             FROM ({custom_table}) AS custom
             ORDER BY neglect_score DESC
         """
-
-        df = self.con.execute(sql, params).df()\
+        df = self.base.con.execute(sql, params).df()\
             .rename(columns = {'channel_name': 'Channel Name', 'channel_url' : 'URL', 'total_count' : 'Total Watch', 'days_since_last' : 'Since Last Watched', 'neglect_score' : 'Neglect Score'})
 
-        return self.add_index_col(df=df, video_limit=limit)
+        return self.base.add_index_col(df=df, video_limit=limit)
 
     def number_of_unique_channels_watched_month(self, year_choice=None, month_choice=None):
         """
@@ -119,7 +119,7 @@ class ChannelQueries:
         :param month_choice: Month number to filter to (defaults to the month of the last recorded day)
         :return df: Filtered dataframe to the given args
         """
-        last_day = self.last_day()
+        last_day = self.base.last_day()
         if year_choice is None and last_day:
             year_choice = last_day.year
         if month_choice is None and last_day:
@@ -133,7 +133,7 @@ class ChannelQueries:
             GROUP BY channel_name, channel_url
             ORDER BY count DESC
         """
-        df = self.con.execute(sql, [self.user_id, year_choice, month_choice]).df().rename(columns = {'channel_name' : 'Channel Name', 'channel_url' : 'URL', 'count' : 'Total Count'})
+        df = self.base.con.execute(sql, [self.user_id, year_choice, month_choice]).df().rename(columns = {'channel_name' : 'Channel Name', 'channel_url' : 'URL', 'count' : 'Total Count'})
         return df
 
     def channel_trend(self, limit=20, tolerance = 60, year=None, video_type=None, video_category=None):
@@ -150,8 +150,8 @@ class ChannelQueries:
         :return df, channels_top :  Filtered dataframe and a list of channels to be highlighted
         """
 
-        df = self.history_table.copy()
-        df = df.assign(Year=df['time_stamp'].dt.year, Month=pd.Categorical(df['time_stamp'].dt.month_name(), categories=self.month_order, ordered=True))
+        df = self.base.history_table.copy()
+        df = df.assign(Year=df['time_stamp'].dt.year, Month=pd.Categorical(df['time_stamp'].dt.month_name(), categories=self.base.month_order, ordered=True))
 
         df = df[df['Year'] == year] if year else df
         df = df[df["video_type"] == video_type] if video_type else df
@@ -182,7 +182,7 @@ class ChannelQueries:
         cols = ["channel_name", "channel_url"]
         next_cols = ["next_name", "next_url"]
 
-        df = self.create_session_groups(self.history_table.copy())
+        df = self.base.create_session_groups(self.base.history_table.copy())
 
         df[next_cols] = df.groupby("group")[cols].shift(-1)
 

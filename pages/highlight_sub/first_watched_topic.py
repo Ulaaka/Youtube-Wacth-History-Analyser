@@ -3,17 +3,18 @@ import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dash_table, dcc, html
 
 from main.html_parser import category_mapping
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 
-from visual import (
-    TABLE_STYLE,
-    create_card,
+from visual.components import create_card, create_table
+from visual.inputs import (
     create_button,
     create_dropdown,
     create_filter_panel,
-    create_number_input,
-    create_table
+    create_number_input
 )
+from visual.theme import TABLE_STYLE
+
 
 
 PAGE_NAME = "first_watched"
@@ -81,7 +82,7 @@ def update_table(rows, search, video_category, video_type):
     video_category = None if video_category == "All" else video_category
     video_type = None if video_type == "All" else video_type.lower()
 
-    df = get_query().first_last_videos_ever_watched(
+    df = get_query().videos.first_last_videos_ever_watched(
         rows,
         video_category=video_category,
         video_type=video_type,
@@ -106,7 +107,7 @@ def download_first_watched_csv(_, rows, search, video_category, video_type):
     video_category = None if video_category == "All" else video_category
     video_type = None if video_type == "All" else video_type.lower()
 
-    df = get_query().first_last_videos_ever_watched(
+    df = get_query().videos.first_last_videos_ever_watched(
         rows,
         video_category=video_category,
         video_type=video_type,
