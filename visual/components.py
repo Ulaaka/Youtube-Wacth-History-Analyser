@@ -30,8 +30,8 @@ def create_card(name):
     return dbc.Card(name, body=True, className="mt-2")
 
 
-def create_row_3(id):
-    return dbc.Row(id=id, className="mb-3 g-3")
+def create_row_3(id, children = None):
+    return dbc.Row(id=id, children=children, className="mb-3 g-3")
 
 
 def create_timeline_videos(df, main, main_url, badge, timestamp, side, side_url):
@@ -167,6 +167,8 @@ def create_details_row(label, value, component_id):
         gap="sm", mb=15, wrap="nowrap", style={"wordBreak": "break-word"}
     )
 
+def create_row(content):
+    return dbc.Row(content, className ="g-3 align-items-end mb-2")
 
 def create_time_interval(id, leap = 1000):
     return  dcc.Interval(
