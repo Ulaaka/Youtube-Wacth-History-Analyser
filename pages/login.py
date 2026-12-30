@@ -2,7 +2,7 @@
 import dash
 import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc
-
+from urllib.parse import parse_qs
 from dash import callback, Output, Input, no_update, State, dcc
 from decouple import config
 from flask import session
@@ -24,9 +24,9 @@ dash.register_page(__name__, path="/login", name="Login")
 BASE_URL = config("BASE_URL").rstrip("/")
 
 ERRORS = {
-    "failed": "Social sign-in failed. Please try again.",
-    "unverified": "That account has no verified email address.",
-    "no_account": "No account uses that email. Create one first.",
+    "failed": "Sign-in failed.",
+    "unverified": "Email is not verified",
+    "no_account": "Unregistered email",
 }
 
 google_button = create_button(
@@ -105,3 +105,16 @@ def handle_login(n_clicks, email, password):
     session["user_info"] = [first_name, last_name, user_email,int(user_id)]
 
     return "/upload", ""
+
+@callback(
+    Output("login_error", "children", allow_duplicate=True),
+    Input("url", "search"),
+    prevent_initial_call="initial_duplicate",
+)
+def show_oauth_error(search):
+    if not search:
+        return no_update
+    error_key = parse_qs(search.lstrip("?")).get("error", [None])[0]
+    if error_key in ERRORS:
+        return ERRORS[error_key]
+    return no_update
