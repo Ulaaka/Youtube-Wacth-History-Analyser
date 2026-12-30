@@ -1,6 +1,7 @@
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dcc, html
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
 from visual.basic_graphs import (
     create_horizontal_bar_graph,

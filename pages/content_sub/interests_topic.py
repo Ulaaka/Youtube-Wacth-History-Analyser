@@ -1,6 +1,7 @@
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dcc, html
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from visual.basic_graphs import create_pie_graph
 from visual.components import create_accordion, create_card, create_table
 from visual.inputs import (

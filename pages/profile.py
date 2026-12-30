@@ -1,7 +1,7 @@
 import dash
 import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc
-from dash import dcc, html
+from dash import  html
 from .profile_sub.email_topic import email_layout
 from .profile_sub.password_topic import password_layout
 from .profile_sub.delete_topic import delete_layout

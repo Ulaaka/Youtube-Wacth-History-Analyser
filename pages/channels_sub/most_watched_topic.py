@@ -1,6 +1,6 @@
 
 import dash_bootstrap_components as dbc
-from utils.helpers import get_query
+from queries.container import get_query
 from dash import html, dcc, callback, Output, Input, State, clientside_callback
 from queries.cache import user_cache
 from utils.helpers import create_id_name

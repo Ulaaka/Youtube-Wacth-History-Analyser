@@ -2,7 +2,8 @@
 import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc
 from dash import Input, Output, State, callback, dcc, html
-from utils.helpers import create_id_name, get_query, timestamp_formatter
+from utils.helpers import create_id_name, timestamp_formatter
+from queries.container import get_query
 from queries.cache import user_cache
 from visual.components import (
     create_accordion,

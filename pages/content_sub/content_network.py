@@ -2,7 +2,8 @@ import networkx as nx
 import plotly.graph_objects as go
 import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc
-from utils.helpers import get_query, create_id_name
+from utils.helpers import  create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
 from visual.advanced_graphs import create_cluster_graph
 from visual.inputs import create_dropdown, create_filter_panel

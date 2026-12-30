@@ -2,18 +2,12 @@ import networkx as nx
 import plotly.graph_objects as go
 import dash_mantine_components as dmc
 from queries.cache import user_cache
-from dash import(
-    html,
-    dcc,
-    callback,
-    Output,
-    Input,
-    clientside_callback
-)
-from utils.helpers import get_query, create_id_name
+from utils.helpers import  create_id_name
+from queries.container import get_query
 from visual.advanced_graphs import create_cluster_graph
 from visual.components import create_card
 from visual.inputs import create_dropdown, create_filter_panel
+from dash import html, dcc, callback, Output, Input, clientside_callback
 
 
 PAGE_NAME = "channel_network"

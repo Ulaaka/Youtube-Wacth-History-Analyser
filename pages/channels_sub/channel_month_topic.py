@@ -1,8 +1,8 @@
 import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc
 from dash import Input, Output, callback, dcc, html
-from utils.helpers import create_id_name, get_query
-
+from utils.helpers import create_id_name
+from queries.container import get_query
 from visual.inputs import create_button
 from visual.components import create_card, create_table, create_timeline_channel, create_accordion, create_scroll_area
 

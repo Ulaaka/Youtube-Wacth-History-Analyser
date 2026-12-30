@@ -3,7 +3,8 @@ import dash_bootstrap_components as dbc
 from dash import html, dcc, callback, Output, Input, State
 
 from main.html_parser import category_mapping
-from utils.helpers import create_id_name, get_query
+from utils.helpers import create_id_name
+from queries.container import get_query
 from queries.cache import user_cache
 
 from visual.advanced_graphs import create_clock_graph

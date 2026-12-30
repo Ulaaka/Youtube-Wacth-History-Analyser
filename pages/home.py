@@ -4,7 +4,7 @@ import dash_bootstrap_components as dbc
 from dash import html, dcc, dash_table, Input, Output, callback
 from flask import session
 
-from utils.helpers import get_query
+from queries.container import get_query
 from queries.cache import user_cache
 
 from visual.theme import TABLE_STYLE

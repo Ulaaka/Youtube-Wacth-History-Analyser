@@ -1,6 +1,6 @@
 import dash_bootstrap_components as dbc
 from dash import html, dcc, callback, Output, Input, State
-from utils.helpers import get_query
+from queries.container import get_query
 from queries.cache import user_cache
 from visual.components import create_table, create_accordion, create_card, create_wrapping_card, create_card_component
 from visual.inputs import create_button, create_filter_details, create_slider, create_dropdown
