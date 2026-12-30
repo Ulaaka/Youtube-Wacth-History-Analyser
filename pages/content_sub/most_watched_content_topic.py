@@ -3,18 +3,15 @@ from dash import Input, Output, State, callback, dcc, html, clientside_callback
 from main.html_parser import category_mapping
 from utils.helpers import create_id_name, get_query
 from queries.cache import user_cache
-from visual import (
-    create_accordion,
-    create_card,
-    create_date_range,
+from visual.basic_graphs import create_horizontal_bar_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
     create_button,
+    create_date_range,
     create_dropdown,
-    create_slider,
     create_filter_details,
-    create_horizontal_bar_graph,
-    create_table
+    create_slider
 )
-
 
 PAGE_NAME = "most_watched_content"
 name_dict = create_id_name(page_name=PAGE_NAME)
@@ -34,13 +31,13 @@ VIDEO_TYPES = ["All", "Video", "Reel", "Unavailable"]
 
 def most_watched_content_layout():
     card_page = create_card("Most Watched Content During Selected Period")
-
+    query = get_query()
     slider = create_slider(id=SLIDER_ID, min_value=5, max_value=40, value=20, increment=5)
 
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.base.first_day(),
+        last_day=query.base.last_day(),
         as_row=False
     )
 
@@ -84,7 +81,7 @@ def most_watched_content_layout():
 
 @user_cache
 def most_watched_videos_result(value, start_date, end_date, video_category, video_type):
-    return get_query().the_most_watched_videos(
+    return get_query().videos.the_most_watched_videos(
         limit=value,
         video_type=video_type,
         video_category=video_category,

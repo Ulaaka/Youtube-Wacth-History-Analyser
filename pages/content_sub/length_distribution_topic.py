@@ -2,20 +2,21 @@ import dash_bootstrap_components as dbc
 from dash import html, dcc, callback, Output, Input, State
 from main.html_parser import category_mapping
 from utils.helpers import create_id_name, get_query
-from visual import create_wrapping_card, style_graph
 from queries.cache import user_cache
-from visual import (
-    create_table,
+from visual.theme import style_graph
+from visual.basic_graphs import (
     create_horizontal_bar_graph,
     create_scatter_length_distribution_graph,
-    create_card,
+)
+from visual.components import create_accordion, create_card, create_table, create_wrapping_card
+from visual.inputs import (
+    create_button,
     create_date_range,
     create_dropdown,
-    create_button,
-    create_accordion,
     create_filter_details,
     create_number_range
 )
+
 
 
 PAGE_NAME = "length_distribution"
@@ -40,16 +41,19 @@ ACCORDION_ID = name_dict["accordion"]
 
 
 def length_distribution_layout():
+    query = get_query()
 
     card = create_card("Video Length Distribution")
 
-    min_max = get_query().max_video_length()
-    _, count_max = get_query().find_count_max(get_query().history_table.copy())
+    min_max = query.videos.max_video_length()
+    history_table = query.base.history_table.copy()
+
+    _, count_max = query.videos.find_count_max(history_table)
 
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.base.first_day(),
+        last_day=query.base.last_day(),
         as_row=False
     )
 
@@ -118,7 +122,7 @@ def length_distribution_result(
     min_count, max_count,
     min_mins, max_mins
 ):
-    main_df, second_df = get_query().video_length_distribution(
+    main_df, second_df = get_query().videos.video_length_distribution(
         lower_range=start_date,
         upper_range=end_date,
         video_type=video_type,

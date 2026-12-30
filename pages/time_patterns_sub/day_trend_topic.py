@@ -5,18 +5,21 @@ from dash import Input, Output, State, callback, dcc, html
 from utils.helpers import create_id_name, get_query
 from queries.cache import user_cache
 
-from visual import (
+from visual.basic_graphs import create_line_graph
+from visual.components import (
     create_accordion,
     create_card,
-    create_button,
-    create_dropdown,
     create_scroll_area,
-    create_filter_panel,
-    create_single_day,
-    create_line_graph,
     create_table,
     create_timeline_videos
 )
+from visual.inputs import (
+    create_button,
+    create_dropdown,
+    create_filter_panel,
+    create_single_day
+)
+
 
 
 PAGE_NAME = "day_trend"
@@ -34,8 +37,9 @@ SEARCH_ID = f"{PAGE_NAME}_search"
 
 
 def day_trend_layout():
-    first_day = get_query().first_day()
-    last_day = get_query().last_day()
+    query = get_query()
+    first_day = query.base.first_day()
+    last_day = query.base.last_day()
 
     card_page = create_card(name="Watch Activity For Selected Day By Hour")
 
@@ -76,7 +80,7 @@ def day_trend_layout():
 
 @user_cache
 def day_trend_result(category_or_type, day):
-    return get_query().random_day_discovery(
+    return get_query().overview.random_day_discovery(
         category_or_type,
         day
     )

@@ -7,14 +7,13 @@ from flask import session
 
 from utils.helpers import check_email_validity, hash_code
 from queries.query_connection import db
-from queries import userQueries
-from visual import (
+from queries.users import userQueries
+from visual.components import create_paper, create_time_interval
+from visual.components import create_text_link
+from visual.inputs import (
     create_button,
     create_pin_input,
-    create_time_interval,
-    create_text_input,
-    create_text_link,
-    create_paper
+    create_text_input
 )
 
 DIGITS_SIZE = 4

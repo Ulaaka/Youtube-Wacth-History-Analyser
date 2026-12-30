@@ -4,6 +4,9 @@ import dash_bootstrap_components as dbc
 import dash_mantine_components as dmc
 from utils.helpers import get_query, create_id_name
 from queries.cache import user_cache
+from visual.advanced_graphs import create_cluster_graph
+from visual.inputs import create_dropdown, create_filter_panel
+from visual.components import create_card
 from dash import (
     html,
     dcc,
@@ -12,12 +15,7 @@ from dash import (
     Input,
     clientside_callback
 )
-from visual import (
-    create_cluster_graph,
-    create_dropdown,
-    create_card,
-    create_filter_panel
-)
+
 
 PAGE_NAME = "content_network"
 name_dict = create_id_name(page_name=PAGE_NAME)
@@ -67,7 +65,7 @@ def content_network_layout():
 
 @user_cache
 def get_network(video_type):
-    score_board = get_query().content_network(video_type=video_type)
+    score_board = get_query().videos.content_network(video_type=video_type)
 
     labels = {}
     urls = {}

@@ -5,15 +5,16 @@ from dash import  callback, Output, Input, State, no_update
 from werkzeug.security import generate_password_hash
 
 from queries.query_connection import db
-from queries import userQueries
+from queries.users import userQueries
 from utils.helpers import check_email_validity, check_password_safety
-from visual import (
+from visual.components import create_paper
+from visual.components import create_text_link
+from visual.inputs import (
     create_button,
     create_password_input,
-    create_text_input,
-    create_text_link,
-    create_paper
+    create_text_input
 )
+
 
 dash.register_page(__name__, path="/register", name="Register")
 

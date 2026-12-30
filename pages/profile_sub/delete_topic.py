@@ -4,14 +4,15 @@ from dash import html, callback, Input, Output, State, no_update
 from flask import session
 from werkzeug.security import check_password_hash
 
-from queries import userQueries
+from queries.users import userQueries
 from queries.query_connection import db
 from .profile_user import get_current_user
-from visual import (
-    create_password_input,
+from visual.inputs import (
     create_button,
-    create_checkbox
+    create_checkbox,
+    create_password_input,
 )
+
 
 
 def delete_layout():

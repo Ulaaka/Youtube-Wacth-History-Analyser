@@ -1,6 +1,6 @@
 from flask import session
 
-from queries import userQueries
+from queries.users import userQueries
 from queries.query_connection import db
 
 

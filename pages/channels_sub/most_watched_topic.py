@@ -3,18 +3,16 @@ import dash_bootstrap_components as dbc
 from utils.helpers import get_query
 from dash import html, dcc, callback, Output, Input, State, clientside_callback
 from queries.cache import user_cache
-from visual import (
-    create_table,
-    create_tree_map_graph,
-    create_pareto_graph,
-    create_card,
-    create_slider,
-    create_date_range,
-    create_button,
-    create_accordion,
-    create_filter_details
-)
 from utils.helpers import create_id_name
+from visual.advanced_graphs import create_tree_map_graph
+from visual.basic_graphs import create_pareto_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
+    create_button,
+    create_date_range,
+    create_filter_details,
+    create_slider
+)
 
 
 PAGE_NAME = "most_watched_channels"
@@ -31,6 +29,7 @@ ACCORDION_ID = name_dict["accordion"]
 
 def most_watched_layout():
     card = create_card(name="Most Watched Channels During Selected Period")
+    query = get_query().base
 
     slider = create_slider(
         id=SLIDER_ID,
@@ -42,8 +41,8 @@ def most_watched_layout():
 
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.first_day(),
+        last_day=query.last_day(),
         name="Date Range"
     )
 
@@ -68,7 +67,7 @@ def most_watched_layout():
 
 @user_cache
 def tree_map_result(value, start_date, end_date):
-    df_tree_map = get_query().most_watched_channel_alternative(
+    df_tree_map = get_query().channels.most_watched_channel_alternative(
         limit=value,
         lower_range=start_date,
         upper_range=end_date
@@ -88,7 +87,7 @@ def tree_map_result(value, start_date, end_date):
 @user_cache
 def pareto_result(*args):
     value, start_date, end_date = args
-    df_pareto = get_query().the_most_watched_channel_pareto(
+    df_pareto = get_query().channels.the_most_watched_channel_pareto(
         limit=value,
         lower_range=start_date,
         upper_range=end_date

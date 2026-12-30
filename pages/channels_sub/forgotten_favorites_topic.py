@@ -3,17 +3,16 @@ import dash_bootstrap_components as dbc
 from dash import html, dcc, callback, Output, Input, State, clientside_callback
 from utils.helpers import get_query
 from queries.cache import user_cache
-from visual import (
-    create_table,
-    scatter_graph,
-    create_card,
-    create_slider,
-    create_date_range,
-    create_button,
-    create_accordion,
-    create_filter_details
-)
 from utils.helpers import create_id_name
+from visual.basic_graphs import scatter_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
+    create_button,
+    create_date_range,
+    create_filter_details,
+    create_slider
+)
+
 
 
 PAGE_NAME = "forgotten_favorites"
@@ -28,6 +27,8 @@ ACCORDION_ID = name_dict["accordion"]
 
 
 def forgotten_favorites_layout():
+
+    query = get_query().base
     card = create_card(name="Channels You Used Watch a Lot Before (based on neglect score)")
 
     slider = create_slider(
@@ -40,8 +41,8 @@ def forgotten_favorites_layout():
 
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.first_day(),
+        last_day=query.last_day(),
         name="Date Range"
     )
 
@@ -63,7 +64,7 @@ def forgotten_favorites_layout():
 
 @user_cache
 def forgotten_favorites_result(value, start_date, end_date):
-    df = get_query().the_longest_untouched_channel(
+    df = get_query().channels.the_longest_untouched_channel(
         limit=value,
         lower_range=start_date,
         upper_range=end_date

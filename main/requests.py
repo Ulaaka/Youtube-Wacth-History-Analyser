@@ -1,5 +1,4 @@
 import main.requests as requests, asyncio, aiohttp, re
-
 from decouple import config
 
 class Requests:

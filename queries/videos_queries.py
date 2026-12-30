@@ -1,7 +1,12 @@
 import pandas as pd
-
+from .base_queries import BaseQueries
 
 class VideoQueries:
+    def __init__(self, db, user_id):
+        base = BaseQueries(db, user_id)
+        self.base = base
+        self.history_table = base.history_table
+        self.con = base.con
 
     def the_most_watched_videos(self, limit = 20, video_category = None, video_type =  None, lower_range = None, upper_range = None):
         """
@@ -14,7 +19,7 @@ class VideoQueries:
         :return df: Filtered dataframe to the given args
         """
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
 
 
         default_group = ['video_name', 'video_url']
@@ -28,7 +33,7 @@ class VideoQueries:
 
         df = df.groupby(default_group, as_index = False).size().sort_values("size", ascending = False).rename(columns = columns)
 
-        return self.add_index_col(df=df, video_limit=limit)
+        return self.base.add_index_col(df=df, video_limit=limit)
 
     def the_most_repeated_words(self, limit=20, video_category=None, video_type=None, lower_range=None, upper_range=None):
         """
@@ -41,7 +46,7 @@ class VideoQueries:
         :return df: Filtered dataframe to the given args
         """
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
 
         if 'video_name' not in df.columns:
             return pd.DataFrame(columns=['Word', 'Total Count'])
@@ -60,11 +65,11 @@ class VideoQueries:
             r'[^\w]', '', regex=True
         )
 
-        df = df[(df['video_name'].str.len() >= 2) &(~df['video_name'].isin(self.stop_words))]
+        df = df[(df['video_name'].str.len() >= 2) &(~df['video_name'].isin(self.base.stop_words))]
 
         df = (df.groupby('video_name').size().reset_index(name='Total Count').sort_values('Total Count', ascending=False).rename(columns={'video_name': 'Word'}))
 
-        return self.add_index_col(df=df, video_limit=limit)
+        return self.base.add_index_col(df=df, video_limit=limit)
 
     def the_longest_titled_video(self, video_limit=20, video_category = None, video_type=None, lower_range = None, upper_range = None):
         """
@@ -77,7 +82,7 @@ class VideoQueries:
         :return df: Filtered dataframe to the given args
         """
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
 
         if video_type:
             df = df[df['video_type'] == video_type]
@@ -89,7 +94,7 @@ class VideoQueries:
                 .sort_values('length_video', ascending = False)\
                 .rename(columns = {'video_name' : 'Name', 'video_url' : 'URL', 'length_video' : 'Title Length', 'time_stamp' : 'Timestamp'})
 
-        return self.add_index_col(df=df, video_limit=video_limit)
+        return self.base.add_index_col(df=df, video_limit=video_limit)
 
     def first_last_videos_ever_watched(self, video_limit=20, video_category = None, video_type = None, first_or_last = True):
         """
@@ -112,7 +117,7 @@ class VideoQueries:
         df = df.sort_values("time_stamp", ascending = first_or_last)[['video_name', 'video_url', 'video_type', 'video_category', 'time_stamp']]\
                 .rename(columns = {'video_name' : 'Name', 'video_url' : 'URL', 'video_type' : 'Type', 'video_category' : 'Category', 'time_stamp' : 'Timestamp'})
 
-        return self.add_index_col(df=df, video_limit=video_limit)
+        return self.base.add_index_col(df=df, video_limit=video_limit)
 
     def unavailable_videos(self, lower_range=None, upper_range=None):
         """
@@ -122,16 +127,16 @@ class VideoQueries:
         :return df: Filtered dataframe to the given args
         """
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
 
         df = df[df['video_type'] == 'unavailable'][['video_name', 'video_type', 'channel_url', 'channel_name', 'time_stamp']]\
                 .rename(columns = {'video_name' : 'Name',  'video_type' : 'Type', 'channel_name' : 'Channel Name', 'channel_url' : 'Channel URL', 'time_stamp' : 'Timestamp'})\
                 .sort_values('Timestamp', ascending = False)
 
-        return self.add_index_col(df=df)
+        return self.base.add_index_col(df=df)
 
     def video_length_preference(self, video_category = None, lower_range=None, upper_range=None):
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
 
         if video_category:
             df = df[df['video_category'] == video_category]
@@ -149,7 +154,7 @@ class VideoQueries:
         :return df: Filtered dataframe to the given args
         """
 
-        time_query, params = self.date_range_handler()
+        time_query, params = self.base.date_range_handler()
 
         if video_category:
             time_query += " AND video_category = ?"
@@ -184,7 +189,7 @@ class VideoQueries:
         ):
         bins = [0, 2, 6, 11, 21, 31, 61, 101, 201, 301, 601, 1201, float("inf")]
 
-        df = self.date_range_handler(lower_range, upper_range, as_dataframe=True)
+        df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
         if video_type:
             df = df[df["video_type"] == video_type]
 
@@ -233,7 +238,7 @@ class VideoQueries:
         cols = ["video_name", "video_url"]
         next_cols = ["next_name", "next_url"]
 
-        df = self.create_session_groups(self.history_table.copy())
+        df = self.base.create_session_groups(self.history_table.copy())
 
         if video_type:
             df = df[df["video_type"] == video_type]

@@ -11,12 +11,10 @@ from dash import(
     clientside_callback
 )
 from utils.helpers import get_query, create_id_name
-from visual import (
-    create_cluster_graph,
-    create_dropdown,
-    create_card,
-    create_filter_panel
-)
+from visual.advanced_graphs import create_cluster_graph
+from visual.components import create_card
+from visual.inputs import create_dropdown, create_filter_panel
+
 
 PAGE_NAME = "channel_network"
 name_dict = create_id_name(page_name=PAGE_NAME)
@@ -56,7 +54,7 @@ def channel_network_layout():
 
 @user_cache
 def get_network():
-    score_board = get_query().channel_network()
+    score_board = get_query().channels.channel_network()
 
     labels = {}
     urls = {}

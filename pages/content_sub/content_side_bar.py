@@ -12,7 +12,6 @@ path_pagename_map_content = {
     "/content/interest_trend": "Category Trend",
     "/content/length_distribution": "Video Length Distribution",
     "/content/content_network": "Content Network"
-
 }
 
 def sidebar_content(current_path):

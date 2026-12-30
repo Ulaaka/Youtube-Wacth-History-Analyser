@@ -2,19 +2,10 @@ import dash_bootstrap_components as dbc
 from dash import html, dcc, callback, Output, Input, State
 from utils.helpers import get_query
 from queries.cache import user_cache
-from visual import (
-    create_table,
-    create_bump_graph,
-    create_dropdown,
-    create_button,
-    create_filter_details,
-    create_accordion,
-    create_slider,
-    create_card,
-    style_graph,
-    create_wrapping_card,
-    create_card_component
-)
+from visual.components import create_table, create_accordion, create_card, create_wrapping_card, create_card_component
+from visual.inputs import create_button, create_filter_details, create_slider, create_dropdown
+from visual.advanced_graphs import create_bump_graph
+from visual.theme import style_graph
 from utils.helpers import create_id_name
 from main.html_parser import category_mapping
 
@@ -35,7 +26,7 @@ CATEGORY_DROPDOWN_ID = f'{name_dict["dropdown"]}_category'
 
 
 def channel_trend_layout():
-    years = get_query().all_years()
+    years = get_query().base.all_years()
 
     slider = create_slider(
         id=SLIDER_ID,
@@ -113,7 +104,7 @@ def channel_trend_layout():
 
 @user_cache
 def channel_trend_result(video_category, video_type, year, limit, tolerance):
-    df, channels_top = get_query().channel_trend(
+    df, channels_top = get_query().channels.channel_trend(
         tolerance=tolerance,
         limit=limit,
         year=year,
@@ -181,7 +172,7 @@ def download_channel_trend_csv(_, limit, video_category, video_type, year, toler
     video_type = None if video_type == "All" else video_type.lower()
     year = None if year == "All" else year
 
-    df, _ = get_query().channel_trend(
+    df, _ = get_query().channels.channel_trend(
         tolerance=tolerance,
         limit=limit,
         year=year,

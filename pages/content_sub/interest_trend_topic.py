@@ -2,17 +2,15 @@ import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dcc, html
 from utils.helpers import create_id_name, get_query
 from queries.cache import user_cache
-
-from visual import (
-    create_bump_graph,
-    create_accordion,
-    create_card,
+from visual.advanced_graphs import create_bump_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
     create_button,
     create_dropdown,
-    create_slider,
     create_filter_details,
-    create_table
+    create_slider
 )
+
 
 
 PAGE_NAME = "interest_trend"
@@ -31,8 +29,9 @@ VIDEO_TYPES = ["All", "Video", "Reel", "Unavailable"]
 
 
 def interest_trend_layout():
-    years = get_query().all_years()
-    categories_size = get_query().distinct_categories()
+    query = get_query()
+    years = query.base.all_years()
+    categories_size = query.overview.distinct_categories()
 
     card_page = create_card("Discover your Top Categories over time")
 
@@ -82,7 +81,7 @@ def interest_trend_layout():
 
 @user_cache
 def interest_trend_result(limit, year, video_type):
-    return get_query().interest_trend(
+    return get_query().trends.interest_trend(
         limit,
         year,
         video_type
@@ -95,7 +94,6 @@ def build_interest_trend(video_type, year, limit):
     year = None if year == "All" else year
 
     df, interest_top = interest_trend_result(limit, year, video_type)
-    df = df.copy()
 
     x_value = "Month" if year else "Year"
     figure = create_bump_graph(

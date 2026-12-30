@@ -6,14 +6,11 @@ from flask import session
 from werkzeug.security import generate_password_hash
 
 from utils.helpers import check_email_validity, check_password_safety
-from queries import userQueries
+from queries.users import userQueries
 from queries.query_connection import db
-from visual import (
-    create_button,
-    create_password_input,
-    create_text_link,
-    create_paper
-)
+from visual.components import create_text_link, create_paper
+from visual.inputs import create_button, create_password_input
+
 dash.register_page(__name__, path="/reset_password", name="Reset Password")
 
 content = [

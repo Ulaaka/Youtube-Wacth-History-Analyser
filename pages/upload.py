@@ -8,12 +8,10 @@ from io import StringIO
 from main.html_parser import HTML_Parser
 from main.html_processor import HTML_Processor
 from queries.query_connection import db
-from queries import userQueries
-from visual import (
-    create_load_screen,
-    create_upload_button,
-    create_paper
-)
+from queries.users import userQueries
+from visual.components import create_load_screen, create_paper
+from visual.inputs import create_upload_button
+
 
 dash.register_page(__name__, path="/upload", name="Upload")
 

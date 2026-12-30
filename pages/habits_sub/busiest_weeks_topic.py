@@ -2,21 +2,26 @@ import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dcc, html
 from utils.helpers import create_id_name, get_query
 from queries.cache import user_cache
-from visual import (
+from visual.basic_graphs import (
+    create_horizontal_bar_graph,
+    create_stacked_bar_graph
+)
+from visual.components import (
     create_accordion,
     create_block,
-    create_button,
     create_card,
+    create_table,
+    create_wrapping_card
+)
+from visual.inputs import (
+    create_button,
     create_date_range,
     create_dropdown,
     create_filter_details,
-    create_horizontal_bar_graph,
-    create_slider,
-    create_stacked_bar_graph,
-    create_table,
-    create_wrapping_card,
-    style_graph,
+    create_slider
 )
+from visual.theme import style_graph
+
 
 PAGE_NAME = "busiest_weeks"
 name_dict = create_id_name(page_name=PAGE_NAME)
@@ -39,11 +44,11 @@ def busiest_weeks_layout():
     )
 
     slider = create_slider(id=SLIDER_ID, min_value=5, max_value=20, value=10)
-
+    query = get_query()
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.base.first_day(),
+        last_day=query.base.last_day(),
         as_row=False,
     )
 
@@ -88,7 +93,7 @@ def busiest_weeks_layout():
 
 @user_cache
 def busiest_weeks_result(chosen, limit, start_date, end_date):
-    return get_query().most_watched_week(
+    return get_query().records.most_watched_week(
         category_or_type=chosen,
         limit=limit,
         lower_range=start_date,

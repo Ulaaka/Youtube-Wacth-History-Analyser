@@ -5,7 +5,7 @@ import dash_mantine_components as dmc
 from dash import html, callback, Input, Output, State, no_update
 from flask import session
 
-from queries import userQueries
+from queries.users import userQueries
 from queries.query_connection import db
 from werkzeug.security import check_password_hash
 from .profile_user import get_current_user
@@ -14,14 +14,16 @@ from utils.helpers import (
     send_reset_digits,
     hash_code
 )
-from visual import (
-    create_password_input,
+from visual.components import (
     create_countdown,
     create_error_text,
-    create_text_input,
-    create_button,
     create_time_interval,
-    create_pin_input
+)
+from visual.inputs import (
+    create_button,
+    create_password_input,
+    create_pin_input,
+    create_text_input,
 )
 
 

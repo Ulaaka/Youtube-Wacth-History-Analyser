@@ -1,8 +1,21 @@
 import pandas as pd
 import numpy as np
+from .base_queries import BaseQueries
 
 class TrendQueries:
-
+    def __init__(self, db, user_id):
+        base = BaseQueries(db, user_id)
+        self.base = base
+        self.user_id = user_id
+        self.history_table = base.history_table
+        self.con = base.con
+        self.USER_FILTER = base.USER_FILTER
+        self.quarter_month_map = {
+            1: [1, 2, 3],
+            2: [4, 5, 6],
+            3: [7, 8, 9],
+            4: [10, 11, 12]
+        }
     def last_days_trend(self, category_or_type, lower_limit, upper_limit):
         """
         Finds the daily trend between two day positions (1 = last day in the history)
@@ -25,7 +38,7 @@ class TrendQueries:
                 pd.Series(name=category_or_type, dtype=object)
             )
 
-        last_day = self.last_day()
+        last_day = self.base.last_day()
         if last_day is None:
             return empty_result()
 
@@ -94,7 +107,7 @@ class TrendQueries:
             .rename_axis('Hour')
         )
 
-        return self.add_index_col(df=df), pivoted
+        return self.base.add_index_col(df=df), pivoted
 
     def weekly_trend_updated(self, category_or_type, lower_limit, upper_limit):
         """
@@ -160,6 +173,7 @@ class TrendQueries:
 
         df['ranked'] =  df['Month'].rank(method = 'dense', ascending = False)
 
+        # rank will not be needed
         df = df[(df['ranked'] <= upper_limit) & (df['ranked'] >= lower_limit)]
         daily = df.groupby(['Month', chosen]).size().reset_index(name="type_count")
 
@@ -332,7 +346,7 @@ class TrendQueries:
         THRESHOLD = 100
 
         df = self.history_table.copy()
-        df = df.assign(Year=df['time_stamp'].dt.year, Month=pd.Categorical(df['time_stamp'].dt.month_name(), categories=self.month_order, ordered=True))
+        df = df.assign(Year=df['time_stamp'].dt.year, Month=pd.Categorical(df['time_stamp'].dt.month_name(), categories=self.base.month_order, ordered=True))
 
         df = df[df['Year'] == year] if year else df
         df = df[df["video_type"] == video_type] if video_type else df

@@ -4,20 +4,20 @@ import dash_mantine_components as dmc
 from dash import Input, Output, State, callback, dcc, html
 from utils.helpers import create_id_name, get_query, timestamp_formatter
 from queries.cache import user_cache
-from visual import (
-    create_table,
-    create_timeline_videos,
-    create_block,
-    create_button,
-    create_row_3,
-    create_filter_panel,
+from visual.components import (
     create_accordion,
+    create_block,
+    create_card,
+    create_row_3,
     create_scroll_area,
-    create_date_range,
-    create_card
+    create_table,
+    create_timeline_videos
 )
-
-from time import perf_counter
+from visual.inputs import (
+    create_button,
+    create_date_range,
+    create_filter_panel
+)
 
 
 PAGE_NAME = "rabbit_hole"
@@ -32,10 +32,11 @@ BLOCKS_ID = name_dict["blocks"]
 
 
 def rabbit_hole_layout():
+    query = get_query().base
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day()
+        first_day=query.first_day(),
+        last_day=query.last_day()
     )
 
     card = create_card(
@@ -99,7 +100,7 @@ def create_top_list(result):
 
 @user_cache
 def rabbit_hole_result(start_date, end_date):
-    return get_query().longest_rabbit_hole(start_date, end_date)
+    return get_query().records.longest_rabbit_hole(start_date, end_date)
 
 @user_cache
 def build_rabbit_hole(start_date, end_date):

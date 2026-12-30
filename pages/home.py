@@ -4,9 +4,11 @@ import dash_bootstrap_components as dbc
 from dash import html, dcc, dash_table, Input, Output, callback
 from flask import session
 
-from visual import TABLE_STYLE, create_table, create_block
 from utils.helpers import get_query
 from queries.cache import user_cache
+
+from visual.theme import TABLE_STYLE
+from visual.components import create_table, create_block
 
 dash.register_page(__name__, path="/", name="Home")
 
@@ -15,7 +17,7 @@ URL_COLS = ["Video URL", "Channel URL"]
 @user_cache
 def load_history():
     df = (
-        get_query().history_table
+        get_query().base.history_table
         .rename(columns={
             "video_url": "Video URL",
             "video_name": "Video Name",
@@ -44,9 +46,9 @@ def layout():
         return dcc.Location(href="/login", id="home_redirect")
 
     query = get_query()
-    total_days = query.total_number_days()
-    reel, _, video, _ = query.find_total_videos()
-    total_channels = query.total_channels()
+    total_days = query.overview.total_number_days()
+    reel, _, video, _ = query.overview.find_total_videos()
+    total_channels = query.overview.total_channels()
 
     stats = [
         create_block(f"{total_days.days:,}", "Days since the first date", size=3),

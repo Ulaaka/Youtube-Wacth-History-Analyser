@@ -4,13 +4,11 @@ from dash import html, callback, Input, Output, State, no_update
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from utils.helpers import check_password_safety
-from queries import userQueries
+from queries.users import userQueries
 from queries.query_connection import db
 from .profile_user import get_current_user
-from visual import (
-    create_password_input,
-    create_button
-)
+from visual.inputs import create_button, create_password_input
+
 
 PASSWORD_RULES = (
     "The password must be at least 8 characters and should include a "

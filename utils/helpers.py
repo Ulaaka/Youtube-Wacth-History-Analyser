@@ -1,12 +1,30 @@
 import random, re, hmac
 import pandas as pd
 
-from django.template.loader import render_to_string
-from django.core.mail import EmailMessage
 from decouple import config
 from flask import session, current_app
-from queries import QueryProcessorDuck
+from dataclasses import dataclass
+from django.template.loader import render_to_string
+from django.core.mail import EmailMessage
+
+from queries.activity_queries import ActivityQueries
+from queries.channels_queries import ChannelQueries
+#from queries.forecast_queries import ForecastQueries
+from queries.overview_queries import OverviewQueries
+from queries.records_queries import RecordQueries
+from queries.trends_queries import TrendQueries
+from queries.videos_queries import VideoQueries
+from queries.base_queries import BaseQueries
 from queries.query_connection import db
+@dataclass(frozen=True)
+class Queries:
+    activity: ActivityQueries
+    channels: ChannelQueries
+    overview: OverviewQueries
+    records: RecordQueries
+    trends: TrendQueries
+    videos: VideoQueries
+    base: BaseQueries
 
 def create_id_name(page_name):
     """
@@ -27,9 +45,20 @@ def create_id_name(page_name):
     ]
     return {i: f"i_{page_name}_{i}" for i in visual_types}
 
+def build_queries(db, user_id):
+    return Queries(
+        activity=ActivityQueries(db, user_id),
+        channels=ChannelQueries(db, user_id),
+        overview=OverviewQueries(db, user_id),
+        records=RecordQueries(db, user_id),
+        trends=TrendQueries(db, user_id),
+        videos=VideoQueries(db, user_id),
+        base=BaseQueries(db, user_id)
+    )
+
 def get_query():
     user_info = session.get("user_info")
-    return QueryProcessorDuck(db, user_info[-1])
+    return build_queries(db, user_info[-1])
 
 def check_email_validity(email):
     """

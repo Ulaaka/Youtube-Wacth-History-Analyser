@@ -2,19 +2,15 @@ import dash_bootstrap_components as dbc
 from dash import html, dcc, callback, Output, Input, State
 from utils.helpers import create_id_name, get_query
 from queries.cache import user_cache
-
-from visual import (
-    create_table,
-    create_pie_graph,
-    create_card,
+from main.html_parser import category_mapping
+from visual.basic_graphs import create_pie_graph
+from visual.components import create_accordion, create_card, create_table
+from visual.inputs import (
+    create_button,
     create_date_range,
     create_dropdown,
-    create_button,
-    create_filter_panel,
-    create_accordion
+    create_filter_panel
 )
-from main.html_parser import category_mapping
-
 
 PAGE_NAME = "format_mix"
 name_dict = create_id_name(page_name=PAGE_NAME)
@@ -29,11 +25,11 @@ ACCORDION_ID = name_dict["accordion"]
 
 def format_mix_layout():
     card = create_card("Composition of Video Formats During Selected Period")
-
+    query = get_query().base
     date_range = create_date_range(
         id=DATE_RANGE_ID,
-        first_day=get_query().first_day(),
-        last_day=get_query().last_day(),
+        first_day=query.first_day(),
+        last_day=query.last_day(),
         as_row=False
     )
 
@@ -72,7 +68,7 @@ def format_mix_layout():
 
 @user_cache
 def format_mix_result(category, start_date, end_date):
-    return get_query().video_length_preference(
+    return get_query().videos.video_length_preference(
         video_category=category,
         lower_range=start_date,
         upper_range=end_date
