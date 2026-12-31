@@ -63,7 +63,7 @@ Manage your account and switch between light and dark mode.
 
 ```bash
 git clone <your-repo-url>
-cd youtube_processor
+cd Youtube-Watch-History-Analyser
 ```
 
 ### 2. Export your YouTube history
