@@ -37,20 +37,26 @@ DuckDB was used for Database as its easy to setup. SQL does the work wherever it
 - **Downloads:** Download individual charts and export tables based on the currently applied filters.
 - **Themes:** Switch between dark and light mode.
 
-## App Demo Videos
+## App Demos
 
-### 1. Full Application Demo (Small Dataset)
+### Upload your watch history
+Upload the Google Takeout history file to process it.
+![Uploading a watch history file](./assets/gifs/upload_app.gif)
 
-Shows the main features and functionality of the application using a smaller dataset. Some graphs may not appear due to the limited size of data.
+### Home page and channel network
+Get an overview of your watching habits and explore which channels you often watch one after another. Click the nodes to open the channels.
 
-https://github.com/user-attachments/assets/27b25212-4e07-4524-822b-9fe8c9afed24
+![Home dashboard and channel network](./assets/gifs/main_dashboard.gif)
 
-### 2. Extended Data Visualisation Demo (Large Dataset)
+### Filters and downloads
+Narrow results by date range, sliders, dropdowns and many more, then download charts or export the filtered tables.
 
-Shows the application's filters, interactive graphs, and their usages
+![Filtering data and downloading results](./assets/gifs/filter_dashboard.gif)
 
-https://github.com/user-attachments/assets/c0bf2866-02d8-44eb-bd94-23608dc2f8e6
+### Profile and dark theme
+Manage your account and switch between light and dark mode.
 
+![Profile settings and dark theme](./assets/gifs/features_app.gif)
 ## Getting started
 
 ### 1. Clone the repository
