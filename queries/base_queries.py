@@ -12,6 +12,19 @@ class BaseQueries:
         """
 
         self.stop_words = set(stopwords.words('english'))
+        self.stop_words.update([
+            'music', 'audio', 'lyrics', 'lyric', 'trailer', 'teaser', 'clip', 'clips',
+            'live', 'stream', 'vod', 'highlights', 'compilation', 'version', 'remix',
+            'visualizer', 'subtitles', 'sub', 'eng', '4k', '1080p', '60fps', 'part', 'pt',
+            'shorts', 'video', 'videos' 'official', 'ft', 'short'
+            'best', 'top', 'ever', 'vs', 'get', 'got', 'one', 'first', 'last',
+            'make', 'made', 'like', 'back', 'go', 'going', 'new', 'day', 'time',
+            'really', 'actually', 'even', 'still', 'way', 'every', 'people',
+            'http', 'https', 'www', 'com', 'youtube', 'youtubeshorts', 'fyp', 'viral',
+            'бас', 'л', 'ч', 'гэж', 'гэсэн', 'байна', 'байгаа', 'болон', 'нэг',
+            'миний', 'чи', 'би', 'та', 'ямар', 'яаж', 'дээр', 'шүү', 'даа', 'дээ',
+        ])
+
         self.db = db
         self.con = db.con.cursor()
         self.user_id = user_id
