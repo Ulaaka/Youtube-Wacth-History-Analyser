@@ -204,6 +204,32 @@ class TrendQueries:
 
         return result, category_or_type_result, ranking_result, dropped.sum(), np.ceil(dropped.mean()), highlight
 
+    def available_months(self):
+        """
+        Ordered months in the history as "YYYY-MM"
+        """
+        months = self.history_table["time_stamp"].dt.strftime("%Y-%m")
+        return sorted(months.unique(), reverse=True)
+
+
+    def available_weeks(self):
+        """
+        Ordered monday of each week
+        """
+        days = self.history_table["time_stamp"].dt.normalize()
+        mondays = days - pd.to_timedelta(days.dt.weekday, unit="D")
+        return sorted(mondays.dt.strftime("%Y-%m-%d").unique(), reverse=True)
+
+    def available_days(self):
+        """
+        First and last day of recorded history
+        """
+
+        df = self.history_table.copy()
+        date_col = df["time_stamp"].dt.normalize()
+        return date_col.min().date(), date_col.max().date()
+
+
     def quarter_trend_updated(self, category_or_type, year):
         """
         Finds the trend over each quarters of the given year

@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from datetime import datetime
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, dcc, html
@@ -20,6 +20,7 @@ from visual.components import (
 )
 from visual.inputs import (
     create_button,
+    create_date_picker,
     create_dropdown,
     create_filter_details,
     create_number_input,
@@ -39,6 +40,7 @@ CUSTOM_WEEKS_ID = f"{PAGE_NAME}_custom_weeks"
 CUSTOM_WRAP_ID = f"{PAGE_NAME}_custom_wrap"
 
 SHOW_BY_ID = f"{PAGE_NAME}_show_by"
+START_DATE_ID = f"{PAGE_NAME}_start_date"
 MAIN_GRAPH_ID = f"{PAGE_NAME}_graph_main"
 BUMP_GRAPH_ID = f"{PAGE_NAME}_graph_bump"
 COMPOSITION_GRAPH_ID = f"{PAGE_NAME}_graph_composition"
@@ -48,8 +50,14 @@ COMPOSITION_TITLE_ID = f"{PAGE_NAME}_composition_title"
 
 ROW_ID = f"{PAGE_NAME}_row"
 
-def handle_limits(preset, custom_weeks):
-    return 1, max(1, min(26, int(custom_weeks or 7))) if preset == "custom" else int(preset or 7)
+def handle_limits(preset, custom_weeks, start_date=None):
+    count = custom_weeks if preset == "custom" else preset
+    count = max(1, min(26, int(count or 7)))
+
+    weeks = get_query().trends.available_weeks()
+    chosen = (start_date or "")[:10]
+    lower = next((i for i, monday in enumerate(weeks, 1) if monday <= chosen), 1)
+    return lower, lower + count - 1
 
 def create_presets_week(input_list):
     custom = [{"label": "Custom", "value": "custom"}]
@@ -73,22 +81,34 @@ def weeks_trend_layout():
         text="Show By",
         options=["Category", "Video Type"],
         value="Category",
-        size=6,
+        size=4,
         as_row=False
+    )
+
+    weeks = get_query().trends.available_weeks()
+    first_day = weeks[-1] if weeks else None
+    # Sunday of the latest week, so the whole week can be clicked
+    last_day = str(date.fromisoformat(weeks[0]) + timedelta(days=6)) if weeks else None
+    start_date_picker = create_date_picker(
+        id=START_DATE_ID,
+        name="Look back from",
+        first_day=first_day,
+        last_day=last_day,
+        size=4
     )
 
     custom_number_col = html.Div(
         create_number_input(
             id=CUSTOM_WEEKS_ID,
-            name="Past weeks",
+            name="Weeks to show (1 to 26)",
             value=7,
             size=12
         ),
         id=CUSTOM_WRAP_ID,
-        className="col-md-6",
+        className="col-md-4",
         style={"display": "none"}
     )
-    row = create_row([show_by_dropdown, custom_number_col])
+    row = create_row([start_date_picker, show_by_dropdown, custom_number_col])
     download_button = create_button(id=DOWNLOAD_BUTTON_ID)
     accordion = create_accordion(id=ACCORDION_ID)
     details = create_filter_details(row_list=[preset_filter, row])
@@ -201,10 +221,11 @@ def toggle_custom_weeks(preset):
     Output(COMPOSITION_TITLE_ID, "children"),
     Input(PRESET_ID, "value"),
     Input(CUSTOM_WEEKS_ID, "value"),
-    Input(SHOW_BY_ID, "value")
+    Input(SHOW_BY_ID, "value"),
+    Input(START_DATE_ID, "value")
 )
-def update_graph(preset, custom_weeks, chosen):
-    lower, upper = handle_limits(preset, custom_weeks)
+def update_graph(preset, custom_weeks, chosen, start_date):
+    lower, upper = handle_limits(preset, custom_weeks, start_date)
     return build_weeks_trend(lower, upper, chosen)
 
 
@@ -214,10 +235,11 @@ def update_graph(preset, custom_weeks, chosen):
     State(PRESET_ID, "value"),
     State(CUSTOM_WEEKS_ID, "value"),
     State(SHOW_BY_ID, "value"),
+    State(START_DATE_ID, "value"),
     prevent_initial_call=True
 )
-def download_week_trend_csv(_, preset, custom_weeks, chosen):
-    lower, upper = handle_limits(preset, custom_weeks)
+def download_week_trend_csv(_, preset, custom_weeks, chosen, start_date):
+    lower, upper = handle_limits(preset, custom_weeks, start_date)
     result = weeks_trend_result(lower, upper, chosen)
 
     return dcc.send_data_frame(
