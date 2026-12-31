@@ -98,15 +98,51 @@ def create_dropdown(id, text, options=None, value=None, size=3, as_row=False):
     return col
 
 
-def create_single_day(id, min, max, name, size=4):
+def create_single_day(id, min, max, name, size=4, selected=None):
     return dbc.Col([
         dbc.Label(name, className="fw-bold text-dark"),
         dcc.DatePickerSingle(
             id=id,
             min_date_allowed=min,
             max_date_allowed=max,
-            initial_visible_month=max,
-            date=max,
+            initial_visible_month=selected or max,
+            date=selected or max,
+            persistence=True,
+            persistence_type="session"
+        ),
+    ], md=size)
+
+
+def create_month_picker(id, name, months, size=4):
+    """
+    Year and month grid. months are "YYYY-MM" strings, newest first
+    """
+    latest = f"{months[0]}-01" if months else None
+    earliest = f"{months[-1]}-01" if months else None
+
+    return dbc.Col([
+        dbc.Label(name, className="fw-bold text-dark"),
+        dmc.MonthPickerInput(
+            id=id,
+            value=latest,
+            minDate=earliest,
+            maxDate=latest,
+            valueFormat="MMMM YYYY",
+            persistence=True,
+            persistence_type="session"
+        ),
+    ], md=size)
+
+
+def create_date_picker(id, name, first_day, last_day, size=4):
+    return dbc.Col([
+        dbc.Label(name, className="fw-bold text-dark"),
+        dmc.DatePickerInput(
+            id=id,
+            value=last_day,
+            minDate=first_day,
+            maxDate=last_day,
+            valueFormat="D MMM YYYY",
             persistence=True,
             persistence_type="session"
         ),
