@@ -36,15 +36,14 @@ GRAPH_ID = f"{PAGE_NAME}_graph"
 SEARCH_ID = f"{PAGE_NAME}_search"
 
 
-def day_trend_layout():
+def day_trend_layout(selected_day=None):
     query = get_query()
     first_day = query.base.first_day()
     last_day = query.base.last_day()
 
     card_page = create_card(name="Watch Activity For Selected Day By Hour")
 
-    day_picker = create_single_day(DAY_ID, first_day, last_day, "Day")
-
+    day_picker = create_single_day(DAY_ID, first_day, last_day, "Day", selected=selected_day)
     filter_dropdown = create_dropdown(
         id=FILTER_ID,
         text="Filter By",
