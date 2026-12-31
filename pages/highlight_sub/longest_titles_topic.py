@@ -106,7 +106,6 @@ def build_longest_titles(rows, start_date, end_date, video_category, video_type,
     video_type = None if video_type == "All" else video_type.lower()
 
     df = longest_titles_result(rows, video_category, video_type, start_date, end_date)
-    df = df.copy()
 
     figure = create_horizontal_bar_graph(df, x="Title Length", y="Name", custom_data="URL")
 
