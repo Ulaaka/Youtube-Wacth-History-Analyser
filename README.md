@@ -153,6 +153,7 @@ youtube_processor/
 │   ├── logos/
 │   │   ├── google.png
 │   │   └── youtube.png
+│   ├── gifs/
 │   └── reset_form.html
 │
 ├── authentication/
