@@ -1,5 +1,5 @@
 import dash_bootstrap_components as dbc
-from dash import Input, Output, State, callback, dcc, html
+from dash import Input, Output, State, callback, dcc, html, no_update
 from main.html_parser import category_mapping
 from utils.helpers import create_id_name
 from queries.container import get_query
@@ -131,3 +131,15 @@ def download_heatmap_csv(_, video_category, video_type, year):
         f"heatmap_{year}.csv",
         index=False
     )
+
+
+@callback(
+    Output("url", "href", allow_duplicate=True),
+    Input(GRAPH_ID, "clickData"),
+    prevent_initial_call=True
+)
+def open_day_trend(click_data):
+    point = (click_data or {}).get("points", [{}])[0]
+    if not point.get("z"):
+        return no_update
+    return f"/time_patterns/day_trend?date={point['customdata']}"
