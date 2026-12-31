@@ -53,14 +53,14 @@ def create_tree_map_graph(df, constant, layer_list, value, color, hover_value=No
     fig = px.treemap(
         df, path=[px.Constant(constant), *layer_list], values=value,
         color=color, hover_data=hover_value if hover_value else [],
+        custom_data=[custom_col] if custom_col else None,
         color_continuous_scale=scale,
         color_continuous_midpoint=np.average(df[color], weights=df[value]),
     )
     fig.update_traces(
         marker=dict(cornerradius=0, line=dict(width=0)),
         tiling=dict(pad=3),
-        root_color="rgba(0,0,0,0)",
-        customdata  = df[[custom_col]].values if custom_col else None
+        root_color="rgba(0,0,0,0)"
     )
     return polish_graph(fig, grid=None, margin=dict(t=48, l=8, r=8, b=8))
 
