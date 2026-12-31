@@ -16,4 +16,4 @@ visual_former.py
 *.duckdb
 *.duckdb.wal
 
-vscode/
+.vscode/
