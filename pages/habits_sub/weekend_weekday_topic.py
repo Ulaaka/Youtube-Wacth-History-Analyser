@@ -57,10 +57,10 @@ def weekend_weekday_layout():
     accordion = create_accordion(id=ACCORDION_ID)
     filter_panel = create_filter_panel(row_list=[dbc.Row([date_range, filter_dropdown])])
     graphs_combined = \
-        dbc.Row([
+        [
             create_wrapping_card("Weekday vs weekend", MAIN_GRAPH_ID, 7),
-            create_wrapping_card("Composition of greater day type", COMPOSITION_GRAPH_ID, 5),
-        ], className="g-3")
+            create_wrapping_card("Composition of greater day type", COMPOSITION_GRAPH_ID, 5)
+        ]
 
     return html.Div([
         card_page,
@@ -69,7 +69,7 @@ def weekend_weekday_layout():
         html.Br(),
         dbc.Row(id=ROW_ID, className="mb-3 g-3"),
         html.Br(),
-        graphs_combined,
+        dbc.Row(graphs_combined, className="g-3 mb-4"),
         html.Br(),
         download_button,
         accordion,
@@ -104,8 +104,7 @@ def build_weekend_weekday(start_date, end_date, category_or_type):
     figure_comp = style_graph(create_pie_graph(
         df_comp,
         value_col="count",
-        name_col="sign",
-        title="Composition of greater day type"
+        name_col="sign"
     ), height=450)
 
     stats = [
