@@ -78,8 +78,7 @@ def tree_map_result(value, start_date, end_date):
         constant="Channels",
         layer_list=["Channel Name", "Type"],
         value="Total Watch",
-        color="Total Watch",
-        custom_col="URL"
+        color="Total Watch"
     )
 
     return fig_tree_map, df_tree_map
@@ -145,18 +144,3 @@ def download_most_watched_channels_csv(_, value, start_date, end_date):
         f"most_watched_channels_{start_date}_to_{end_date}.csv",
         index=False
     )
-
-clientside_callback(
-    """
-    function(clickData) {
-        const url = clickData?.points?.[0]?.customdata;
-        if (url) {
-            window.open(url, "_blank", "noopener");
-        }
-        return null;
-    }
-    """,
-    Output(GRAPH_ID, "clickData"),
-    Input(GRAPH_ID, "clickData"),
-    prevent_initial_call=True
-)
