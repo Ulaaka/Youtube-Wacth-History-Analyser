@@ -162,13 +162,59 @@ def create_calendar_heatmap_graph(df, date, value, colorscale="Blues", zmid=None
     )
 
 
-def create_cluster_graph(G, comm, ci, strength, max_s, pos, n_labels=25):
+def spread_layout(pos, sizes, width_px=1000, height_px=820, font_size=11, iters=600):
+    nodes = list(sizes)
+    cx = sorted(pos[n][0] for n in nodes)[len(nodes) // 2]
+    cy = sorted(pos[n][1] for n in nodes)[len(nodes) // 2]
+    off = {n: (pos[n][0] - cx, pos[n][1] - cy) for n in nodes}
+    rmax = max(math.hypot(*v) for v in off.values()) or 1
+
+    p = {}
+    for n, (dx, dy) in off.items():
+        r = math.hypot(dx, dy) / rmax
+        k = r ** 0.5 / r if r else 0
+        p[n] = [dx / rmax * k * width_px / 2, dy / rmax * k * height_px / 2]
+
+    box = {}
+    for n in nodes:
+        r = sizes[n] / 2
+        w = max(sizes[n], len(str(n)) * font_size * 0.6) + 8
+        h = sizes[n] + font_size * 1.4 + 6
+        box[n] = (w, h, (h - sizes[n]) / 2)
+
+    for _ in range(iters):
+        moved = False
+        for i, a in enumerate(nodes):
+            for b in nodes[i + 1:]:
+                wa, ha, oa = box[a]
+                wb, hb, ob = box[b]
+                dx = p[b][0] - p[a][0]
+                dy = (p[b][1] + ob) - (p[a][1] + oa)
+                ox = (wa + wb) / 2 - abs(dx)
+                oy = (ha + hb) / 2 - abs(dy)
+                if ox <= 0 or oy <= 0:
+                    continue
+                axis, d, o = (0, dx, ox) if ox < oy else (1, dy, oy)
+                push = (o / 2 + 0.5) * (1 if d >= 0 else -1)
+                p[a][axis] -= push
+                p[b][axis] += push
+                moved = True
+        if not moved:
+            break
+    return p
+
+
+def create_cluster_graph(G, comm, ci, strength, max_s, pos, n_labels=None):
     t = CHART_THEME
     edge_widths = NETWORKS_STYLE["edge_widths"]
     color = CHART_COLORS[ci % len(CHART_COLORS)]
     H = G.subgraph(comm)
-    ranked = sorted(comm, key=lambda n: strength.get(n, 0), reverse=True)
-    labelled = set(ranked[:n_labels])
+    nodes = list(H.nodes())
+    s = {n: strength.get(n, 0) for n in nodes}
+    sizes = {n: 8 + 22 * math.sqrt(s[n] / max_s) for n in nodes}
+    ranked = sorted(nodes, key=s.get, reverse=True)
+    labelled = set(ranked if n_labels is None else ranked[:n_labels])
+    pos = spread_layout(pos, sizes)
 
     fig = go.Figure()
 
@@ -191,8 +237,6 @@ def create_cluster_graph(G, comm, ci, strength, max_s, pos, n_labels=25):
             line=dict(width=width, color=NEUTRAL_LINE),
         ))
 
-    nodes = list(H.nodes())
-    s = {n: strength.get(n, 0) for n in nodes}
     fig.add_trace(go.Scatter(
         x=[pos[n][0] for n in nodes],
         y=[pos[n][1] for n in nodes],
@@ -205,13 +249,14 @@ def create_cluster_graph(G, comm, ci, strength, max_s, pos, n_labels=25):
         marker=dict(
             color=color,
             opacity=0.9,
-            size=[8 + 22 * math.sqrt(s[n] / max_s) for n in nodes],
+            size=[sizes[n] for n in nodes],
             line=dict(width=1.5, color=t["surface"]),
         ),
         showlegend=False,
+        customdata=nodes
     ))
 
-    polish_graph(fig, grid=None, show_legend=False, height=700, margin=dict(t=48, l=10, r=10, b=10))
+    polish_graph(fig, grid=None, show_legend=False, height=900, margin=dict(t=48, l=10, r=10, b=10))
     fig.update_xaxes(visible=False)
     fig.update_yaxes(visible=False, scaleanchor="x")
     return fig
