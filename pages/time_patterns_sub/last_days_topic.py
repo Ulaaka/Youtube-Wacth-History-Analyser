@@ -1,3 +1,5 @@
+from datetime import date
+
 import dash_bootstrap_components as dbc
 
 from dash import Input, Output, State, callback, dcc, html
@@ -22,6 +24,7 @@ from visual.components import (
 )
 from visual.inputs import (
     create_button,
+    create_date_picker,
     create_dropdown,
     create_filter_details,
     create_number_input,
@@ -42,6 +45,7 @@ PRESET_ID = f"{PAGE_NAME}_preset"
 CUSTOM_DAYS_ID = f"{PAGE_NAME}_custom_days"
 CUSTOM_WRAP_ID = f"{PAGE_NAME}_custom_wrap"
 SHOW_BY_ID = f"{PAGE_NAME}_show_by"
+START_DATE_ID = f"{PAGE_NAME}_start_date"
 MAIN_GRAPH_ID = f"{PAGE_NAME}_graph_main"
 BUMP_GRAPH_ID = f"{PAGE_NAME}_graph_bump"
 COMPOSITION_GRAPH_ID = f"{PAGE_NAME}_graph_composition"
@@ -52,9 +56,17 @@ COMPOSITION_TITLE_ID = f"{PAGE_NAME}_composition_title"
 
 ROW_ID = f"{PAGE_NAME}_row"
 
-
-def handle_limits(preset, custom_days):
-    return 1, max(1, min(30, int(custom_days or 7))) if preset == "custom" else int(preset or 7)
+def handle_limits(preset, custom_days, start_date=None):
+    query = get_query()
+    count = custom_days if preset == "custom" else preset
+    count = max(1, min(30, int(count or 7)))
+    first_day, last_day = query.trends.available_days()
+    lower = 1
+    if start_date and last_day:
+        chosen = date.fromisoformat(start_date[:10])
+        if first_day <= chosen <= last_day:
+            lower = (last_day - chosen).days + 1
+    return lower, lower + count - 1
 
 
 def create_presets_day(input_list):
@@ -69,7 +81,7 @@ def format_day_range(dates):
 
 def last_days_layout():
     card_page = create_card("Watch Activity For Selected Last Days")
-
+    query = get_query()
     preset_filter = \
     create_radio_group(
         id=PRESET_ID,
@@ -82,22 +94,31 @@ def last_days_layout():
         text="Show By",
         options=["Category", "Video Type"],
         value="Category",
-        size=6,
+        size=4,
         as_row=False
+    )
+
+    first_day, last_day = query.trends.available_days()
+    start_date_picker = create_date_picker(
+        id=START_DATE_ID,
+        name="Look back from",
+        first_day=str(first_day) if first_day else None,
+        last_day=str(last_day) if last_day else None,
+        size=4
     )
 
     custom_number_col = html.Div(
         create_number_input(
             id=CUSTOM_DAYS_ID,
-            name="Past days (1 to 30)",
+            name="Days to show (1 to 30)",
             value=7,
             size=12
         ),
         id=CUSTOM_WRAP_ID,
-        className="col-md-6",
+        className="col-md-4",
         style={"display": "none"}
     )
-    row = create_row([show_by_dropdown, custom_number_col])
+    row = create_row([start_date_picker, show_by_dropdown, custom_number_col])
     download_button = create_button(id=DOWNLOAD_BUTTON_ID)
     accordion = create_accordion(id=ACCORDION_ID)
     details = create_filter_details(row_list=[preset_filter, row])
@@ -137,6 +158,7 @@ def last_days_result(lower, upper, chosen):
 def build_last_days(lower, upper, chosen):
     main_df, composition_df, ranking_df, df_total, df_avg, highlight= last_days_result(lower, upper, chosen)
     main_df = main_df.copy()
+    date_range = format_day_range(main_df["Date"]) if len(main_df) else "No videos in these days"
 
     figure_main = style_graph(create_stacked_bar_graph(
         main_df,
@@ -175,7 +197,7 @@ def build_last_days(lower, upper, chosen):
 
     stats = \
     [
-        create_block(label="Date Range", value=format_day_range(main_df["Date"]), size=4),
+        create_block(label="Date Range", value=date_range, size=4),
         create_block(label="Total Number of Videos", value=df_total, size=4),
         create_block(label="Average Number of Videos Per Day", value=df_avg, size=4)
     ]
@@ -211,10 +233,11 @@ def toggle_custom_days(preset):
     Output(COMPOSITION_TITLE_ID, "children"),
     Input(PRESET_ID, "value"),
     Input(CUSTOM_DAYS_ID, "value"),
-    Input(SHOW_BY_ID, "value")
+    Input(SHOW_BY_ID, "value"),
+    Input(START_DATE_ID, "value")
 )
-def update_graph(preset, custom_days, chosen):
-    lower, upper = handle_limits(preset, custom_days)
+def update_graph(preset, custom_days, chosen, start_date):
+    lower, upper = handle_limits(preset, custom_days, start_date)
     return build_last_days(lower, upper, chosen)
 
 
@@ -224,10 +247,11 @@ def update_graph(preset, custom_days, chosen):
     State(PRESET_ID, "value"),
     State(CUSTOM_DAYS_ID, "value"),
     State(SHOW_BY_ID, "value"),
+    State(START_DATE_ID, "value"),
     prevent_initial_call=True
 )
-def download_last_days_csv(_, preset, custom_days, chosen):
-    lower, upper = handle_limits(preset, custom_days)
+def download_last_days_csv(_, preset, custom_days, chosen, start_date):
+    lower, upper = handle_limits(preset, custom_days, start_date)
     result = last_days_result(lower, upper, chosen)
 
     return dcc.send_data_frame(

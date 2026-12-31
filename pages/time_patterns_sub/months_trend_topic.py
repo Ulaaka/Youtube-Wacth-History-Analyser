@@ -24,6 +24,7 @@ from visual.inputs import (
     create_button,
     create_dropdown,
     create_filter_details,
+    create_month_picker,
     create_number_input,
     create_radio_group
 )
@@ -42,6 +43,7 @@ PRESET_ID = f"{PAGE_NAME}_preset"
 CUSTOM_MONTHS_ID = f"{PAGE_NAME}_custom_months"
 CUSTOM_WRAP_ID = f"{PAGE_NAME}_custom_wrap"
 SHOW_BY_ID = f"{PAGE_NAME}_show_by"
+START_MONTH_ID = f"{PAGE_NAME}_start_month"
 MAIN_GRAPH_ID = f"{PAGE_NAME}_graph_main"
 BUMP_GRAPH_ID = f"{PAGE_NAME}_graph_bump"
 COMPOSITION_GRAPH_ID = f"{PAGE_NAME}_graph_composition"
@@ -53,8 +55,14 @@ COMPOSITION_TITLE_ID = f"{PAGE_NAME}_composition_title"
 ROW_ID = f"{PAGE_NAME}_row"
 
 
-def handle_limits(preset, custom_months):
-    return 1, max(1, min(12, int(custom_months or 6))) if preset == "custom" else int(preset or 6)
+def handle_limits(preset, custom_months, start_month=None):
+    count = custom_months if preset == "custom" else preset
+    count = max(1, min(12, int(count or 6)))
+
+    months = get_query().trends.available_months()
+    chosen_month = (start_month or "")[:7]
+    lower = next((i for i, month in enumerate(months, 1) if month <= chosen_month), 1)
+    return lower, lower + count - 1
 
 
 def create_presets_month(input_list):
@@ -82,22 +90,29 @@ def months_trend_layout():
         text="Show By",
         options=["Category", "Video Type"],
         value="Category",
-        size=6,
+        size=4,
         as_row=False
+    )
+
+    start_month_picker = create_month_picker(
+        id=START_MONTH_ID,
+        name="Look back from",
+        months=get_query().trends.available_months(),
+        size=4
     )
 
     custom_number_col = html.Div(
         create_number_input(
             id=CUSTOM_MONTHS_ID,
-            name="Past months (1 to 12)",
+            name="Months to show (1 to 12)",
             value=6,
             size=12
         ),
         id=CUSTOM_WRAP_ID,
-        className="col-md-6",
+        className="col-md-4",
         style={"display": "none"}
     )
-    row = create_row([show_by_dropdown, custom_number_col])
+    row = create_row([start_month_picker, show_by_dropdown, custom_number_col])
     download_button = create_button(id=DOWNLOAD_BUTTON_ID)
     accordion = create_accordion(id=ACCORDION_ID)
     details = create_filter_details(row_list=[preset_filter, row])
@@ -211,10 +226,11 @@ def toggle_custom_months(preset):
     Output(COMPOSITION_TITLE_ID, "children"),
     Input(PRESET_ID, "value"),
     Input(CUSTOM_MONTHS_ID, "value"),
-    Input(SHOW_BY_ID, "value")
+    Input(SHOW_BY_ID, "value"),
+    Input(START_MONTH_ID, "value")
 )
-def update_graph(preset, custom_months, chosen):
-    lower, upper = handle_limits(preset, custom_months)
+def update_graph(preset, custom_months, chosen, start_month):
+    lower, upper = handle_limits(preset, custom_months, start_month)
     return build_months_trend(lower, upper, chosen)
 
 
@@ -224,10 +240,11 @@ def update_graph(preset, custom_months, chosen):
     State(PRESET_ID, "value"),
     State(CUSTOM_MONTHS_ID, "value"),
     State(SHOW_BY_ID, "value"),
+    State(START_MONTH_ID, "value"),
     prevent_initial_call=True
 )
-def download_month_trend_csv(_, preset, custom_months, chosen):
-    lower, upper = handle_limits(preset, custom_months)
+def download_month_trend_csv(_, preset, custom_months, chosen, start_month):
+    lower, upper = handle_limits(preset, custom_months, start_month)
     result= months_trend_result(lower, upper, chosen)
 
     return dcc.send_data_frame(
