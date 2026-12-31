@@ -8,7 +8,8 @@ from utils.helpers import create_id_name
 from visual.advanced_graphs import create_bump_graph
 from visual.basic_graphs import (
     create_pie_graph,
-    create_stacked_bar_graph
+    create_stacked_bar_graph,
+    create_horizontal_bar_graph
 )
 from visual.components import (
     create_accordion,
@@ -44,6 +45,7 @@ START_DATE_ID = f"{PAGE_NAME}_start_date"
 MAIN_GRAPH_ID = f"{PAGE_NAME}_graph_main"
 BUMP_GRAPH_ID = f"{PAGE_NAME}_graph_bump"
 COMPOSITION_GRAPH_ID = f"{PAGE_NAME}_graph_composition"
+RANKING_GRAPH_ID = f"{PAGE_NAME}_graph_ranking"
 
 BUMP_TITLE_ID = f"{PAGE_NAME}_bump_title"
 COMPOSITION_TITLE_ID = f"{PAGE_NAME}_composition_title"
@@ -87,7 +89,6 @@ def weeks_trend_layout():
 
     weeks = get_query().trends.available_weeks()
     first_day = weeks[-1] if weeks else None
-    # Sunday of the latest week, so the whole week can be clicked
     last_day = str(date.fromisoformat(weeks[0]) + timedelta(days=6)) if weeks else None
     start_date_picker = create_date_picker(
         id=START_DATE_ID,
@@ -116,7 +117,8 @@ def weeks_trend_layout():
     graphs = [
         create_wrapping_card("Busiest weeks", MAIN_GRAPH_ID, 12),
         create_wrapping_card("Rank changes by week", BUMP_GRAPH_ID, 12, title_id=BUMP_TITLE_ID),
-        create_wrapping_card("By category", COMPOSITION_GRAPH_ID, 12, title_id=COMPOSITION_TITLE_ID)
+        create_wrapping_card("By category", COMPOSITION_GRAPH_ID, 7, title_id=COMPOSITION_TITLE_ID),
+        create_wrapping_card("Ranked by week", RANKING_GRAPH_ID, 5)
     ]
 
     return html.Div([
@@ -144,7 +146,7 @@ def weeks_trend_result(lower_limit, upper_limit, chosen):
 
 @user_cache
 def build_weeks_trend(lower_limit, upper_limit, chosen):
-    main_df, composition_df, _, df_total, df_avg, highlight = weeks_trend_result(
+    main_df, composition_df, ranking_df, df_total, df_avg, highlight = weeks_trend_result(
         lower_limit, upper_limit, chosen
     )
 
@@ -179,6 +181,14 @@ def build_weeks_trend(lower_limit, upper_limit, chosen):
         height=340
     )
 
+    figure_ranking = style_graph(
+        create_horizontal_bar_graph(
+            ranking_df,
+            "Total Count",
+            "Week"
+        ), height=340
+    )
+
     stats = [
         create_block(label="Date Range", value=format_date_range(main_df["Week"]), size=4),
         create_block(label="Total Number of Videos", value=df_total, size=4),
@@ -196,6 +206,7 @@ def build_weeks_trend(lower_limit, upper_limit, chosen):
         figure_main,
         figure_bump,
         figure_composition,
+        figure_ranking,
         accordion_items,
         stats,
         f"{chosen} rank changes by week",
@@ -215,6 +226,7 @@ def toggle_custom_weeks(preset):
     Output(MAIN_GRAPH_ID, "figure"),
     Output(BUMP_GRAPH_ID, "figure"),
     Output(COMPOSITION_GRAPH_ID, "figure"),
+    Output(RANKING_GRAPH_ID, "figure"),
     Output(ACCORDION_ID, "children"),
     Output(ROW_ID, "children"),
     Output(BUMP_TITLE_ID, "children"),
