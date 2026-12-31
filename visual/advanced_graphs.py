@@ -131,9 +131,10 @@ def create_calendar_heatmap_graph(df, date, value, colorscale="Blues", zmid=None
         fig.add_trace(go.Heatmap(
             x=x, y=y, z=s.reindex(days),
             coloraxis="coloraxis", xgap=3, ygap=3,
-            customdata=days.strftime("%b %d, %Y"),
+            customdata=days.strftime("%Y-%m-%d"),
+            text=days.strftime("%b %d, %Y"),
             hoverongaps=False,
-            hovertemplate="%{customdata}: %{z}<extra></extra>"
+            hovertemplate="%{text}: %{z}<extra></extra>"
         ), i, 1)
 
         fig.update_xaxes(
