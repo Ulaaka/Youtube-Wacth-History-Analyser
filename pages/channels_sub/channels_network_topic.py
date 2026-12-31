@@ -104,28 +104,18 @@ def build_channel_cluster(chosen_cluster):
     if chosen_cluster is None or chosen_cluster < 0 or chosen_cluster >= len(comms):
         return go.Figure()
 
-    pos = get_positions(chosen_cluster)
-
     figure = create_cluster_graph(
         G,
         comms[chosen_cluster],
         chosen_cluster,
         strength,
         max_s,
-        pos=pos,
+        pos=get_positions(chosen_cluster),
     )
-
-    url_at = {
-        (round(float(x), 9), round(float(y), 9)): urls[node]
-        for node, (x, y) in pos.items()
-    }
 
     for trace in figure.data:
         if "markers" in (trace.mode or ""):
-            trace.customdata = [
-                None if x is None else url_at.get((round(float(x), 9), round(float(y), 9)))
-                for x, y in zip(trace.x, trace.y)
-            ]
+            trace.customdata = [urls.get(name) for name in trace.customdata]
 
     return figure
 
