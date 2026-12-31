@@ -40,4 +40,4 @@ def update_cache(user_id):
     """
     Creates and updates user id cache
     """
-    version[user_id] = caches.get(user_id, 0) + 1
+    version[user_id] = version.get(user_id, 0) + 1 
