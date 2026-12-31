@@ -7,6 +7,7 @@ class VideoQueries:
         self.base = base
         self.history_table = base.history_table
         self.con = base.con
+        
 
     def the_most_watched_videos(self, limit = 20, video_category = None, video_type =  None, lower_range = None, upper_range = None):
         """
@@ -90,9 +91,13 @@ class VideoQueries:
         if video_category:
             df = df[df['video_category'] == video_category]
 
-        df = df.assign(length_video = df['video_name'].str.len())[['video_name', 'video_url', 'video_type', 'length_video', 'time_stamp']]\
-                .sort_values('length_video', ascending = False)\
-                .rename(columns = {'video_name' : 'Name', 'video_url' : 'URL', 'length_video' : 'Title Length', 'time_stamp' : 'Timestamp'})
+        df = (
+            df.assign(length_video=df['video_name'].str.len())
+            [['video_name', 'video_url', 'video_type', 'length_video', 'time_stamp']]
+            .sort_values(['length_video', 'time_stamp'], ascending=False)
+            .drop_duplicates(subset='video_url')
+            .rename(columns={'video_name': 'Name', 'video_url': 'URL', 'length_video': 'Title Length', 'time_stamp': 'Timestamp'})
+        )
 
         return self.base.add_index_col(df=df, video_limit=video_limit)
 
