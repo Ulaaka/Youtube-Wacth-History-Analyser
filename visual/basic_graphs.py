@@ -62,7 +62,7 @@ def create_line_graph(graph_df, chosen, title=None):
     )
 
     figure.update_traces(
-        line=dict(width=2.5, smoothing=0.2),
+        line=dict(width=2.5, smoothing=0.5),
         marker=dict(size=6, line=dict(width=1.5, color=CHART_THEME["surface"])),
     )
 
