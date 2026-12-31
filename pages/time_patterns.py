@@ -47,7 +47,7 @@ dash.register_page(
 def layout(topic=None, **other_unknown_query_strings):
 
     if topic == "day_trend":
-        topic_card =  day_trend_layout()
+        topic_card = day_trend_layout(other_unknown_query_strings.get("date"))
     elif topic == "weeks_trend":
         topic_card =  weeks_trend_layout()
     elif topic == "months_trend":
