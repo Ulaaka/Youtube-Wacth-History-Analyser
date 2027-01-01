@@ -257,20 +257,18 @@ youtube_processor/
 │   └── upload.py
 │
 ├── queries/
-│   ├── __init__.py
 │   ├── query_connection.py
-│   └── duckdb/
-│       ├── __init__.py
-│       ├── activity_queries.py
-│       ├── base_queries.py
-│       ├── channels_queries.py
-│       ├── forecast_queries.py
-│       ├── overview_queries.py
-│       ├── processor.py
-│       ├── records_queries.py
-│       ├── trends_queries.py
-│       ├── users.py
-│       └── videos_queries.py
+│   ├── container.py                        # container file with dataclasses of queries
+│   ├── activity_queries.py
+│   ├── base_queries.py
+│   ├── channels_queries.py
+│   ├── forecast_queries.py
+│   ├── overview_queries.py
+│   ├── processor.py
+│   ├── records_queries.py
+│   ├── trends_queries.py
+│   ├── users.py
+│   └── videos_queries.py
 │
 ├── utils/
 │   ├── __init__.py
