@@ -3,6 +3,7 @@ import numpy as np
 
 from bs4 import BeautifulSoup
 from main.requests import Requests
+from queries.base_queries import BaseQueries
 
 category_mapping = {
     '1': 'Film & Animation', 
@@ -58,13 +59,14 @@ region_codes_list = [
 
 class HTML_Parser:
 
-    def __init__(self, html_text, user_id):
+    def __init__(self, html_text, db, user_id):
         self.soup = BeautifulSoup(html_text, "lxml")
-        self.history_list = self.html_parser(user_id)
+        self.user_id = user_id
+        self.videos_table = BaseQueries(db, user_id).videos_table
 
-    def html_parser(self, user_id):
+    def html_parser(self):
         request = Requests()
-        general_list = []
+        history_list = []
         matches = list(self.soup.find_all("div", class_="outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp"))
         SECTION_SIZE = 40
 
@@ -72,17 +74,25 @@ class HTML_Parser:
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
             for result in list(executor.map(lambda section: self.section_parsing(section, request), sections)):
-                general_list.extend((user_id, *row) for row in result)
+                history_list.extend((self.user_id , *row) for row in result)
 
-        return general_list
+        return history_list
 
     def section_parsing(self, section, request):
-
         result_list = self.extract_info(section)
-        id_list = [video[0][-11:] for video in result_list]
 
-        # skips unavailable videos
-        # should really try to optimize pandas using vectorization, mapping, and numpy libs
+        # skip previously processed videos by checking video url
+        filtered = []
+        id_list = []
+
+        for video in result_list:
+            if video[0] not in self.videos_table:
+                filtered.append(video)
+                id_list.append(video[0][-11:])
+
+        result_list = filtered
+
+        # catch processed videos from here
         duration_list = asyncio.run(request.find_duration_video(id_list))
         key_set = set(duration_list.keys())
         for idx, i in enumerate(id_list):
