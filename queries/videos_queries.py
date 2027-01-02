@@ -7,7 +7,7 @@ class VideoQueries:
         self.base = base
         self.history_table = base.history_table
         self.con = base.con
-        
+
 
     def the_most_watched_videos(self, limit = 20, video_category = None, video_type =  None, lower_range = None, upper_range = None):
         """
@@ -192,6 +192,9 @@ class VideoQueries:
             min_mins = None,
             max_mins = None
         ):
+        """
+        Groups video based on their video length range (0, 0.5, 1 and so on)
+        """
         bins = [0, 2, 6, 11, 21, 31, 61, 101, 201, 301, 601, 1201, float("inf")]
 
         df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
@@ -217,6 +220,7 @@ class VideoQueries:
 
         new_df = result.copy()
 
+        # Divide into buckets
         result["range"] = pd.cut(result["video_length"], bins=bins, right=False, include_lowest=True)
         new_df = result.groupby(result["range"], as_index = False)["count"].sum().rename(columns = {"count" : 'Total'})
         new_df["range"] = [f"{i.left} to {i.right - 1}" for i in new_df["range"]]
@@ -225,12 +229,16 @@ class VideoQueries:
         return result.drop(columns = ["video_url"]), new_df
 
     def find_count_max(self, df):
+        """
+        Finds max of total number of videos in each video length
+        """
         result =  df[df["video_length"] > 0].groupby("video_length", as_index = False)["video_url"].apply(list)
         result["count"] = result["video_url"].apply(lambda x: len(x))
 
         return result, result["count"].max()
 
     def max_video_length(self):
+
         df = self.history_table.copy()
         return df["video_length"].max()
 

@@ -37,6 +37,7 @@ class Requests:
                     "id": ",".join(chunk),
                     "regionCode": "GB",
                     "key": config('YOUTUBE_API'),
+                    "fields": "items(id,snippet/categoryId,contentDetails/duration)"
                 }
                 async with sem:
                     async with session.get(self.urls['video'], params=params) as response:
@@ -54,7 +55,6 @@ class Requests:
             for data in responses
             for item in data.get("items", [])
         }
-
         return result
 
     def map_category_numbers(self):

@@ -23,14 +23,12 @@ class userQueries:
         return None if not result else result
 
     def update_password(self, user_id, hashed_password):
-
         sql = "UPDATE users SET password_hashed = ? WHERE user_id = ?"
         params = [hashed_password, user_id]
         self.con.execute(sql,params)
 
 
     def update_email(self, user_id, email):
-
         sql = "UPDATE users SET email = ? WHERE user_id = ?"
         params = [email, user_id]
         self.con.execute(sql,params)
@@ -52,7 +50,9 @@ class userQueries:
 
 
     def has_history(self, user_id):
-
+        """
+        Checks if the user has any watch history
+        """
         sql = "SELECT 1 FROM watch_history WHERE user_id = ? LIMIT 1"
         params =  [user_id]
         result = self.con.execute(sql, params).fetchone()

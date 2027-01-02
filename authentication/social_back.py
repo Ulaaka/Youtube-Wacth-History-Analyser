@@ -10,6 +10,11 @@ from dash_social_signin import (
     build_pkce_verifier,
     verify_oauth_callback,
 )
+"""
+Social sign in funcs were directly used from https://plotly.com/university/plotly-dash-social-signin/
+with the addition of login redirection for error handling
+
+"""
 
 social_auth = Blueprint("social_auth", __name__, url_prefix="/authentication")
 BASE_URL = config("BASE_URL").rstrip("/")
@@ -18,18 +23,16 @@ CLIENT_ID = config("GOOGLE_CLIENT_ID")
 CLIENT_SECRET = config("GOOGLE_CLIENT_SECRET")
 
 
-def login_error(error_key: str):
-    query = urlencode({"error": error_key})
-    error = f"/login?{query}"
-    return redirect(error)
+def redirect_login(error_key):
+    return redirect(f"/login?{urlencode({"error": error_key})}")
 
 @social_auth.route("start", methods=["GET", "POST"])
 def start():
     provider = request.args.get("provider", "google")
 
     if provider not in ["google"]:
-        return login_error("failed")
-
+        return redirect_login("failed")
+    # Dynamically extract the redirectUri passed from your frontend context redirect_uri = request.args.get("redirectUri") or 
     redirect_uri = f"{BASE_URL}/authentication/callback?provider={provider}"
 
     state = secrets.token_urlsafe(16)
@@ -59,20 +62,21 @@ def callback():
     provider = get_param("provider")
 
     if provider not in ["google"]:
-        return login_error("failed")
+        return redirect_login("failed")
 
     code = get_param("code")
     if not code:
-        return login_error("failed")
+        return redirect_login("failed")
 
+     # CSRF check
     returned_state = get_param("state")
     expected_state = session.pop(f"oauth_state:{provider}", None)
     if not expected_state or returned_state != expected_state:
-        return login_error("failed")
+        return redirect_login("failed")
 
     code_verifier = session.pop(f"pkce_verifier:{provider}", None)
     if not code_verifier:
-        return login_error("failed")
+        return redirect_login("failed")
 
     redirect_uri = f"{BASE_URL}/authentication/callback?provider={provider}"
 
@@ -86,19 +90,19 @@ def callback():
             code_verifier=code_verifier,
         )
     except Exception:
-        return login_error("failed")
+        return redirect_login("failed")
 
     if not user_info or not user_info.get("email"):
-        return login_error("failed")
+        return redirect_login("failed")
 
     if user_info.get("email_verified") is not True:
-        return login_error("unverified")
+        return redirect_login("unverified")
 
     user_email = user_info["email"].strip().lower()
     result = query.get_user_info_by_email(user_email)
 
     if not result:
-        return login_error("no_account")
+        return redirect_login("no_account")
 
     first_name, last_name, password_hashed, user_email, user_id = result
 

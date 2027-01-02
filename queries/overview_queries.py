@@ -89,6 +89,9 @@ class OverviewQueries:
         return df
 
     def all_months(self, year):
+        """
+        Find all months in the given year
+        """
         df = self.history_table.copy()
         df = df[df['time_stamp'].dt.year == year]
         df = df.assign(
@@ -177,7 +180,6 @@ class OverviewQueries:
         return result
 
     def unique_type_find(self):
-
         type_set = set()
         sql = f"SELECT video_url FROM watch_history WHERE {self.USER_FILTER}"
         output = self.con.execute(sql, [self.user_id]).fetchall()

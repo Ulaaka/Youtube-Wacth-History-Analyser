@@ -37,7 +37,4 @@ def user_cache(func):
     return wrapper
 
 def update_cache(user_id):
-    """
-    Creates and updates user id cache
-    """
     version[user_id] = version.get(user_id, 0) + 1 

@@ -12,6 +12,8 @@ class BaseQueries:
         """
 
         self.stop_words = set(stopwords.words('english'))
+
+        # additional stopwords for better filtering
         self.stop_words.update([
             'music', 'audio', 'lyrics', 'lyric', 'trailer', 'teaser', 'clip', 'clips',
             'live', 'stream', 'vod', 'highlights', 'compilation', 'version', 'remix',
@@ -84,6 +86,9 @@ class BaseQueries:
         return df.reset_index()
 
     def create_session_groups(self, df):
+        """
+        Group df by watching session (no more than 20mins gap)
+        """
         THRESHOLD = 20
         df = df.sort_values("time_stamp", ascending=True)
 
