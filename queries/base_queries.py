@@ -52,9 +52,12 @@ class BaseQueries:
         """
 
         if len(history_list) != 0:
-            sql = """INSERT OR IGNORE INTO watch_history (user_id, video_url, video_name, video_type, video_category, video_length, channel_url, channel_name, time_stamp) VALUES (?,?,?,?,?,?,?,?,?)"""
-            self.con.executemany(sql, history_list)
-            update_cache(self.user_id)
+            try:
+                sql = """INSERT OR IGNORE INTO watch_history (user_id, video_url, video_name, video_type, video_category, video_length, channel_url, channel_name, time_stamp) VALUES (?,?,?,?,?,?,?,?,?)"""
+                self.con.executemany(sql, history_list)
+                update_cache(self.user_id)
+            except Exception as e:
+                raise e
         else:
             pass
 
@@ -63,8 +66,11 @@ class BaseQueries:
         Inserts parsed info into videos table (should not contain user_id)
         """
         if len(videos_list) != 0:
-            sql = """INSERT INTO videos_store (video_url, video_name, video_type, video_category, video_length, channel_url, channel_name, time_stamp) VALUES (?,?,?,?,?,?,?,?)"""
-            self.con.executemany(sql, videos_list)
+            try:
+                sql = """INSERT INTO videos_store (video_url, video_name, video_type, video_category, video_length, channel_url, channel_name, time_stamp) VALUES (?,?,?,?,?,?,?,?)"""
+                self.con.executemany(sql, videos_list)
+            except Exception as e:
+                raise e
         else:
             pass
 
