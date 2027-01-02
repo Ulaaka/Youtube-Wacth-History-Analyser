@@ -22,7 +22,6 @@ content = [
     create_load_screen("upload_status")
 ]
 
-
 def can_skip():
     query = userQueries(db)
     if not has_request_context():

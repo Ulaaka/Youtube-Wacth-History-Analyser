@@ -1,0 +1,1399 @@
+diff --git a/.dockerignore b/.dockerignore
+index 03a268b..9c3c159 100644
+--- a/.dockerignore
++++ b/.dockerignore
+@@ -32,3 +32,5 @@
+ **/values.dev.yaml
+ LICENSE
+ README.md
++**/*.duckdb
++**/*.duckdb.wal
+diff --git a/.github/workflows/tests.yml b/.github/workflows/tests.yml
+new file mode 100644
+index 0000000..4f9a07f
+--- /dev/null
++++ b/.github/workflows/tests.yml
+@@ -0,0 +1,13 @@
++name: tests
++on: [push, pull_request]
++jobs:
++  test:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-python@v5
++        with:
++          python-version: "3.13"
++      - run: pip install -r requirements.txt pytest
++      - run: python -m nltk.downloader stopwords
++      - run: pytest
+diff --git a/Dockerfile b/Dockerfile
+index 54dad04..a01781a 100644
+--- a/Dockerfile
++++ b/Dockerfile
+@@ -26,6 +26,10 @@ RUN --mount=type=cache,target=/root/.cache/pip \
+ ENV NLTK_DATA=/usr/local/share/nltk_data
+ RUN python -m nltk.downloader -d /usr/local/share/nltk_data stopwords
+ 
++# writable folder for the database
++RUN mkdir -p /app/data && chown appuser /app/data
++ENV DB_PATH=/app/data/watch_history.duckdb
++
+ USER appuser
+ 
+ COPY --chown=appuser:appuser . .
+diff --git a/README.md b/README.md
+index e313483..c75b042 100644
+--- a/README.md
++++ b/README.md
+@@ -68,6 +68,8 @@ Manage your account and switch between light and dark mode.
+ ![Profile settings and dark theme](./assets/gifs/features_app.gif)
+ ## Getting started
+ 
++Requires Python 3.12 or newer. If you have a `watch_history.duckdb` from an older version, delete it first.
++
+ ### 1. Clone the repository
+ 
+ ```bash
+@@ -137,7 +139,7 @@ Or build and run it yourself:
+ 
+ ```bash
+ docker build -t html_processor .
+-docker run --rm -p 8050:8050 --env-file .env html_processor
++docker run --rm -p 8050:8050 --env-file .env -v watch-data:/app/data html_processor
+ ```
+ 
+ ## Project structure
+diff --git a/app.py b/app.py
+index d05b70d..a1e1acd 100644
+--- a/app.py
++++ b/app.py
+@@ -1,4 +1,4 @@
+-import dash, django, os
++import dash, django, logging, os
+ 
+ import dash_bootstrap_components as dbc
+ import dash_mantine_components as dmc
+@@ -8,6 +8,10 @@ from flask import request, redirect, session
+ from decouple import config
+ from dash_social_signin import install_assets
+ from authentication.social_back import social_auth
++from queries.query_connection import db
++from queries.users import userQueries
++
++logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+ 
+ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'settings')
+ django.setup()
+@@ -24,7 +28,6 @@ app = dash.Dash(
+ 
+ server = app.server
+ server.secret_key = config("SECRET_KEY")
+-app.server.secret_key = config("GOOGLE_CLIENT_SECRET")
+ app.server.register_blueprint(social_auth)
+ 
+ 
+@@ -97,10 +100,19 @@ app.layout = dmc.MantineProvider(
+ )
+ 
+ 
++PUBLIC = ["/login", "/register", "/reset_code", "/reset_password"]
++
++
+ @server.before_request
+-def show_login_first():
+-    if request.path == "/" and not session.get("logged_in"):
++def guard_pages():
++    section = request.path.split("/")[1]
++    sections = {page["relative_path"].split("/")[1] for page in dash.page_registry.values()}
++    if section not in sections or request.path in PUBLIC:
++        return
++    if not session.get("logged_in"):
+         return redirect("/login")
++    if section not in ("upload", "profile") and not userQueries(db).has_history(session["user_info"][-1]):
++        return redirect("/upload")
+ 
+ 
+ @app.callback(
+@@ -155,4 +167,4 @@ app.clientside_callback(
+ )
+ 
+ if __name__ == "__main__":
+-    app.run(host="0.0.0.0", port=8050, debug=True, use_reloader=False)
++    app.run(host="0.0.0.0", port=8050, debug=config("DEBUG", default=False, cast=bool), use_reloader=False)
+diff --git a/compose.yaml b/compose.yaml
+index c5999ff..bf06273 100644
+--- a/compose.yaml
++++ b/compose.yaml
+@@ -15,6 +15,11 @@ services:
+       - .env
+     ports:
+       - 8050:8050
++    volumes:
++      - watch-data:/app/data
++
++volumes:
++  watch-data:
+ 
+ # The commented out section below is an example of how to define a PostgreSQL
+ # database that your application can use. `depends_on` tells Docker Compose to
+diff --git a/database/database_connection_duckdb.py b/database/database_connection_duckdb.py
+index 524f22f..8bfffdd 100644
+--- a/database/database_connection_duckdb.py
++++ b/database/database_connection_duckdb.py
+@@ -1,17 +1,18 @@
+ import duckdb
++from decouple import config
+ 
+ class DatabaseDuck:
+     """
+     Creates non-persistent database using duckdb
+     """
+ 
+-    def __init__(self):
++    def __init__(self, path=None):
+ 
+         """
+         Constructor for database creation
+         """
+ 
+-        self.con = duckdb.connect("watch_history.duckdb")
++        self.con = duckdb.connect(path or config("DB_PATH", default="watch_history.duckdb"))
+         # create users table
+         self.con.execute("CREATE SEQUENCE IF NOT EXISTS seq_user_id START 1")
+         self.con.execute("""
+@@ -37,10 +38,15 @@ class DatabaseDuck:
+                 video_length    FLOAT        NOT NULL,
+                 channel_url     VARCHAR(255) NOT NULL,
+                 channel_name    VARCHAR(255) NOT NULL,
+-                time_stamp      DATETIME,
+-                UNIQUE (video_url, time_stamp)
++                time_stamp      DATETIME     NOT NULL,
++                time_stamp_utc  DATETIME     NOT NULL,
++                UNIQUE (user_id, video_url, time_stamp_utc)
+         )
+         """)
++        columns = [row[0] for row in self.con.execute("DESCRIBE watch_history").fetchall()]
++        if "time_stamp_utc" not in columns:
++            raise RuntimeError("Old database schema: delete the .duckdb file, then register and upload again")
++
+         self.con.execute("""
+         CREATE INDEX IF NOT EXISTS video_index
+         ON watch_history (video_name)
+@@ -50,19 +56,12 @@ class DatabaseDuck:
+         ON watch_history (channel_name, time_stamp)
+         """)
+ 
+-        # create table which stores videos
+-        self.con.execute("CREATE SEQUENCE IF NOT EXISTS seq_storeID START 1")
++        # API results shared by all users: one row per video, no user data
+         self.con.execute("""
+-        CREATE TABLE IF NOT EXISTS videos_store (
+-                storeID       INTEGER PRIMARY KEY DEFAULT nextval('seq_storeID'),
+-                video_url       VARCHAR(255) NOT NULL,
+-                video_name      VARCHAR(255) NOT NULL,
+-                video_type      VARCHAR(255) NOT NULL,
+-                video_category  VARCHAR(255) NOT NULL,
+-                video_length    FLOAT        NOT NULL,
+-                channel_url     VARCHAR(255) NOT NULL,
+-                channel_name    VARCHAR(255) NOT NULL,
+-                time_stamp      DATETIME
++        CREATE TABLE IF NOT EXISTS videos (
++                video_id        VARCHAR PRIMARY KEY,
++                video_type      VARCHAR NOT NULL,
++                video_category  VARCHAR NOT NULL,
++                video_length    FLOAT   NOT NULL
+         )
+         """)
+-        self.con.execute("CREATE INDEX IF NOT EXISTS idx_video_url ON videos_store(video_url)")
+\ No newline at end of file
+diff --git a/main/html_parser.py b/main/html_parser.py
+index b8ed82e..b1683d5 100644
+--- a/main/html_parser.py
++++ b/main/html_parser.py
+@@ -1,8 +1,9 @@
+-import dateutil.parser, concurrent.futures, asyncio, os, re
+-import numpy as np
++import asyncio, logging, os, re
++from urllib.parse import urlparse, parse_qs
+ 
+ from bs4 import BeautifulSoup
+ from main.requests import Requests
++from main.timestamps import parse_timestamp
+ from queries.base_queries import BaseQueries
+ 
+ category_mapping = {
+@@ -62,52 +63,48 @@ class HTML_Parser:
+     def __init__(self, html_text, db, user_id):
+         self.soup = BeautifulSoup(html_text, "lxml")
+         self.user_id = user_id
+-        self.videos_table = BaseQueries(db, user_id).videos_table
++        self.queries = BaseQueries(db, user_id)
+ 
+     def html_parser(self):
+-        request = Requests()
+-        history_list = []
+-        matches = list(self.soup.find_all("div", class_="outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp"))
+-        SECTION_SIZE = 40
+-
+-        sections = [matches[i:i+SECTION_SIZE] for i in range(0, len(matches), SECTION_SIZE)]
+-
+-        with concurrent.futures.ThreadPoolExecutor(max_workers=10) as executor:
+-            for result in list(executor.map(lambda section: self.section_parsing(section, request), sections)):
+-                history_list.extend((self.user_id , *row) for row in result)
+-
+-        return history_list
+-
+-    def section_parsing(self, section, request):
+-        result_list = self.extract_info(section)
+-
+-        # skip previously processed videos by checking video url
+-        filtered = []
+-        id_list = []
+-
+-        for video in result_list:
+-            if video[0] not in self.videos_table:
+-                filtered.append(video)
+-                id_list.append(video[0][-11:])
++        """
++        Returns one row per watch event. The videos cache only decides which
++        videos need an API call, never which events are kept.
++        """
++        matches = self.soup.find_all("div", class_="outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp")
++        events = self.extract_info(matches)
++        ids = [self.video_id(event[0]) for event in events]
++        details = self.video_details(list(dict.fromkeys(ids)))
++
++        unavailable = ("unavailable", "unavailable", -1)
++        return [
++            (self.user_id, url, name, *details.get(video_id, unavailable), channel_url, channel_name, timestamp, utc)
++            for video_id, (url, name, channel_url, channel_name, timestamp, utc) in zip(ids, events)
++        ]
++
++    def video_details(self, video_ids):
++        """
++        Maps video id to (type, category, length in minutes), calling the API only for uncached ids
++        """
++        details = self.queries.cached_videos(video_ids)
++        missing = [video_id for video_id in video_ids if video_id not in details]
++        if not missing:
++            return details
+ 
+-        result_list = filtered
++        fetched = asyncio.run(Requests().find_duration_video(missing))
++        new = {}
++        for video_id, (seconds, category) in fetched.items():
++            length = -1 if seconds is None else round(seconds / 60 * 2) / 2
++            new[video_id] = (self.define_type(seconds), self.category_mapper(category), length)
+ 
+-        # catch processed videos from here
+-        duration_list = asyncio.run(request.find_duration_video(id_list))
+-        key_set = set(duration_list.keys())
+-        for idx, i in enumerate(id_list):
+-            if i in key_set:
+-                video_type = self.define_type(duration_list[i][0])
+-                video_length = np.round(((duration_list[i][0]) / 60) * 2) / 2
+-                video_category = self.category_mapper(duration_list[i][1])
+-                result_list[idx][2:2] = [video_type, video_category, video_length]
+-            else:
+-                result_list[idx][2:2] = ["unavailable", "unavailable", -1]
++        self.queries.insert_videos([(video_id, *row) for video_id, row in new.items()])
++        return {**details, **new}
+ 
+-        return tuple(result_list)
++    def video_id(self, url):
++        return parse_qs(urlparse(url).query).get("v", [url])[0]
+ 
+     def extract_info(self, section_list):
+         return_list = []
++        unreadable = 0
+         for i in section_list:
+ 
+             if i.find(string=lambda t: t and t.strip().startswith("Details:")):
+@@ -115,6 +112,10 @@ class HTML_Parser:
+ 
+             sub_content = i.find("div", "content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1")
+ 
++            if sub_content is None:
++                unreadable += 1
++                continue
++
+             # find the links (should be 2)
+             matches = sub_content.find_all("a")
+ 
+@@ -122,19 +123,24 @@ class HTML_Parser:
+                 continue
+ 
+             # find the link, and title for both video and channel
+-            video_link = matches[0].get("href")
++            video_link = matches[0].get("href", "")
+             video_name = matches[0].get_text(strip=True)
+             channel_link = matches[1].get("href")
+             channel_name = matches[1].get_text(strip=True)
+ 
+             # the timestamp
+-            timestamp = list(sub_content.stripped_strings)[-1].replace("\u202f", " ")
+-            timestamp = dateutil.parser.parse(timestamp).strftime("%Y-%m-%d %H:%M:%S")
+-
+             if not self.video_authenticator(video_link):
+                 continue
+ 
+-            return_list.append([video_link, video_name, channel_link, channel_name, timestamp])
++            try:
++                timestamp, utc = parse_timestamp(list(sub_content.stripped_strings)[-1])
++            except (ValueError, OverflowError):
++                unreadable += 1
++                continue
++
++            return_list.append([video_link, video_name, channel_link, channel_name, timestamp, utc])
++
++        logging.info("parsed %d watch events, %d unreadable", len(return_list), unreadable)
+         return return_list
+ 
+     def video_authenticator(self, url):
+@@ -146,10 +152,10 @@ class HTML_Parser:
+         return False
+ 
+     def define_type(self, seconds):
+-        if seconds <= 180:
++        if seconds is None:
++            return "unknown"
++        elif seconds <= 180:
+             return "reel"
+-        elif seconds == -1:
+-            return "unavailable video"
+         else:
+             return "video"
+ 
+diff --git a/main/html_processor.py b/main/html_processor.py
+index e6fb321..edba22f 100644
+--- a/main/html_processor.py
++++ b/main/html_processor.py
+@@ -1,7 +1,5 @@
+ from queries.base_queries import BaseQueries
+ 
+ class HTML_Processor:
+-    def __init__(self, history_list, videos_list, db, user_id):
+-        self.query = BaseQueries(db, user_id)
+-        self.query.insert_history(history_list)
+-        self.query.insert_videos(videos_list)
+\ No newline at end of file
++    def __init__(self, history_list, db, user_id):
++        BaseQueries(db, user_id).insert_history(history_list)
+diff --git a/main/requests.py b/main/requests.py
+index 6ec8530..d68a814 100644
+--- a/main/requests.py
++++ b/main/requests.py
+@@ -1,4 +1,4 @@
+-import main.requests as requests, asyncio, aiohttp, re
++import requests, asyncio, aiohttp, logging, re
+ from decouple import config
+ 
+ class Requests:
+@@ -18,6 +18,23 @@ class Requests:
+             'region' : "https://www.googleapis.com/youtube/v3/i18nRegions"
+         }
+ 
++    async def get_json(self, session, params, attempts=3):
++        """
++        Retries timeouts, connection errors, rate limits and server errors with backoff
++        """
++        headers = {"X-Goog-Api-Key": config('YOUTUBE_API')}
++        for attempt in range(1, attempts + 1):
++            try:
++                async with session.get(self.urls['video'], params=params, headers=headers) as response:
++                    response.raise_for_status()
++                    return await response.json()
++            except (aiohttp.ClientError, asyncio.TimeoutError) as error:
++                status = getattr(error, "status", None)
++                if attempt == attempts or (status and status < 500 and status != 429):
++                    raise
++                logging.warning("YouTube API attempt %d failed (%s %s)", attempt, type(error).__name__, status)
++                await asyncio.sleep(2 ** attempt)
++
+     async def find_duration_video(self, video_ids):
+         """
+         based on these links:
+@@ -29,21 +46,17 @@ class Requests:
+         """
+         sem = asyncio.Semaphore(10)
+ 
+-        async with aiohttp.ClientSession() as session:
++        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=30)) as session:
+ 
+             async def fetch_one(chunk):
+                 params = {
+                     "part": "snippet,contentDetails",
+                     "id": ",".join(chunk),
+                     "regionCode": "GB",
+-                    "key": config('YOUTUBE_API'),
+                     "fields": "items(id,snippet/categoryId,contentDetails/duration)"
+                 }
+                 async with sem:
+-                    async with session.get(self.urls['video'], params=params) as response:
+-                        response.raise_for_status()
+-
+-                        return await response.json()
++                    return await self.get_json(session, params)
+ 
+             responses = await asyncio.gather(*(fetch_one(chunk) for chunk in [video_ids[i:i + 50] for i in range(0, len(video_ids), 50)]))
+ 
+@@ -88,16 +101,12 @@ class Requests:
+         return [item["id"] for item in data["items"]]
+ 
+     def duration_converter(self, duration):
+-        try:
+-            match = re.fullmatch(
+-                r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?",
+-                duration
+-            )
+-
+-            hours = int(match.group(1) or 0)
+-            minutes = int(match.group(2) or 0)
+-            seconds = int(match.group(3) or 0)
+-
+-            return hours * 3600 + minutes * 60 + seconds
+-        except:
+-            return 0
+\ No newline at end of file
++        """
++        ISO 8601 duration to seconds, None if unknown (e.g. live streams report P0D)
++        """
++        match = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", duration or "")
++        if not match:
++            return None
++
++        days, hours, minutes, seconds = (int(g or 0) for g in match.groups())
++        return days * 86400 + hours * 3600 + minutes * 60 + seconds or None
+diff --git a/main/timestamps.py b/main/timestamps.py
+new file mode 100644
+index 0000000..529a97f
+--- /dev/null
++++ b/main/timestamps.py
+@@ -0,0 +1,35 @@
++import re
++from datetime import timedelta
++import dateutil.parser
++
++# Hours ahead of UTC. IST is read as India and CST/CDT as US Central.
++ZONES = {
++    "UTC": 0, "GMT": 0, "WET": 0, "WEST": 1, "BST": 1, "CET": 1, "CEST": 2, "EET": 2, "EEST": 3,
++    "MSK": 3, "IST": 5.5, "ICT": 7, "HKT": 8, "SGT": 8, "ULAT": 8, "ULAST": 9, "JST": 9, "KST": 9,
++    "AEST": 10, "AEDT": 11, "NZST": 12, "NZDT": 13, "EST": -5, "EDT": -4, "CST": -6, "CDT": -5,
++    "MST": -7, "MDT": -6, "PST": -8, "PDT": -7, "AKST": -9, "AKDT": -8, "HST": -10,
++}
++OFFSET = re.compile(r"\s+(?:GMT|UTC)?([+-])(\d{1,2})(?::?(\d{2}))?$")
++NAME = re.compile(r"\s+(?!AM$|PM$)([A-Z]{2,5})$")
++
++
++def parse_timestamp(text):
++    """
++    Returns (local, utc) strings. Local is the wall clock printed in the export and drives
++    the charts. UTC identifies the event, so re-exports from another zone don't duplicate it.
++    An unknown zone falls back to utc = local.
++    """
++    text = " ".join(text.split())
++    offset = timedelta()
++
++    if match := OFFSET.search(text):
++        sign = 1 if match[1] == "+" else -1
++        offset = sign * timedelta(hours=int(match[2]), minutes=int(match[3] or 0))
++        text = text[:match.start()]
++    elif match := NAME.search(text):
++        offset = timedelta(hours=ZONES.get(match[1], 0))
++        text = text[:match.start()]
++
++    local = dateutil.parser.parse(text).replace(tzinfo=None)
++    form = "%Y-%m-%d %H:%M:%S"
++    return local.strftime(form), (local - offset).strftime(form)
+diff --git a/pages/channels_sub/channel_trend_topic.py b/pages/channels_sub/channel_trend_topic.py
+index 8879123..f137b91 100644
+--- a/pages/channels_sub/channel_trend_topic.py
++++ b/pages/channels_sub/channel_trend_topic.py
+@@ -52,7 +52,7 @@ def channel_trend_layout():
+         id=YEAR_DROPDOWN_ID,
+         text="Year",
+         options=["All"] + years,
+-        value=max(years)
++        value=max(years, default=None)
+     )
+ 
+     type_dropdown = create_dropdown(
+diff --git a/pages/channels_sub/rabbit_hole.py b/pages/channels_sub/rabbit_hole.py
+index 10a0cfb..8fc7f93 100644
+--- a/pages/channels_sub/rabbit_hole.py
++++ b/pages/channels_sub/rabbit_hole.py
+@@ -106,6 +106,8 @@ def rabbit_hole_result(start_date, end_date):
+ @user_cache
+ def build_rabbit_hole(start_date, end_date):
+     df, top_5, length, minutes, first_video_stamp = rabbit_hole_result(start_date, end_date)
++    if df.empty:
++        return [], "No videos in this date range", []
+ 
+     scroll = create_timeline_videos(
+         df,
+diff --git a/pages/content_sub/heatmap_topic.py b/pages/content_sub/heatmap_topic.py
+index bd0a2c7..427e628 100644
+--- a/pages/content_sub/heatmap_topic.py
++++ b/pages/content_sub/heatmap_topic.py
+@@ -37,7 +37,7 @@ def heatmap_layout():
+         id=YEAR_ID,
+         text="Year",
+         options=["All"] + years,
+-        value=max(years),
++        value=max(years, default=None),
+         size=3
+     )
+ 
+diff --git a/pages/content_sub/interest_trend_topic.py b/pages/content_sub/interest_trend_topic.py
+index 6c3bbcf..f5a414a 100644
+--- a/pages/content_sub/interest_trend_topic.py
++++ b/pages/content_sub/interest_trend_topic.py
+@@ -47,7 +47,7 @@ def interest_trend_layout():
+         id=YEAR_ID,
+         text="Year",
+         options=["All"] + years,
+-        value=max(years),
++        value=max(years, default=None),
+         size=3
+     )
+ 
+diff --git a/pages/profile_sub/delete_topic.py b/pages/profile_sub/delete_topic.py
+index d89e951..a230d03 100644
+--- a/pages/profile_sub/delete_topic.py
++++ b/pages/profile_sub/delete_topic.py
+@@ -41,6 +41,7 @@ def delete_profile(n_clicks, password, confirmed):
+     if not n_clicks:
+         return no_update, no_update
+ 
++    password = (password or "").strip()
+     user = get_current_user()
+ 
+     if not user:
+diff --git a/pages/profile_sub/email_topic.py b/pages/profile_sub/email_topic.py
+index 8915355..2733570 100644
+--- a/pages/profile_sub/email_topic.py
++++ b/pages/profile_sub/email_topic.py
+@@ -1,5 +1,3 @@
+-import hmac
+-import time
+ import dash_mantine_components as dmc
+ 
+ from dash import html, callback, Input, Output, State, no_update
+@@ -9,10 +7,10 @@ from queries.users import userQueries
+ from queries.query_connection import db
+ from werkzeug.security import check_password_hash
+ from .profile_user import get_current_user
++from utils.codes import cooldown_left, save_code, check_code
+ from utils.helpers import (
+     check_email_validity,
+-    send_reset_digits,
+-    hash_code
++    send_reset_digits
+ )
+ from visual.components import (
+     create_countdown,
+@@ -27,11 +25,7 @@ from visual.inputs import (
+ )
+ 
+ 
+-DIGITS_SIZE = 4
+-CODE_LIFETIME_SECONDS = 10 * 60
+-MAX_ATTEMPTS = 5
+-
+-PENDING_CHANGES = {}
++DIGITS_SIZE = 6
+ 
+ 
+ def email_layout():
+@@ -49,7 +43,7 @@ def email_layout():
+         dmc.Text(id="email_countdown_text", size="sm", c="dimmed",
+                  ta="center", my=12),
+         dmc.Center(
+-            create_pin_input("email_pin_input"),
++            create_pin_input("email_pin_input", length=DIGITS_SIZE),
+             mb=20
+         ),
+         create_button("update_email_button", "Update Email", as_row=False),
+@@ -80,6 +74,7 @@ def send_email_code(n_clicks, new_email, password):
+     if not n_clicks:
+         return no_update, no_update, no_update
+ 
++    password = (password or "").strip()
+     user = get_current_user()
+ 
+     if not user:
+@@ -96,17 +91,16 @@ def send_email_code(n_clicks, new_email, password):
+     if query.get_user_info_by_email(new_email):
+         return create_error_text("Email is already registered", outputs=3)
+ 
+-    code = send_reset_digits(DIGITS_SIZE, new_email)
++    key = f"email:{user['user_id']}"
++    if wait := cooldown_left(key):
++        return create_error_text(f"Wait {wait} seconds before requesting another code", outputs=3)
++
++    code = send_reset_digits(DIGITS_SIZE, new_email, user["username"])
+ 
+     if not code:
+         return create_error_text("Could not send the code", outputs=3)
+ 
+-    PENDING_CHANGES[user["user_id"]] = {
+-        "email": new_email,
+-        "code_hash": hash_code(new_email, code),
+-        "expires_at": time.time() + CODE_LIFETIME_SECONDS,
+-        "attempts": 0,
+-    }
++    save_code(key, new_email, code)
+ 
+     sent = dmc.Text("Code sent to your new email", c="green", size="sm",
+                     ta="center", mt=12)
+@@ -132,27 +126,9 @@ def handle_email_pin(n_clicks, entered_value):
+     if not entered_value or len(entered_value) != DIGITS_SIZE:
+         return create_error_text("Entered code is incomplete", outputs=2)
+ 
+-    pending = PENDING_CHANGES.get(user["user_id"])
+-
+-    if not pending:
+-        return create_error_text("Please request a code first", outputs=2)
+-
+-    if time.time() > pending["expires_at"]:
+-        PENDING_CHANGES.pop(user["user_id"], None)
+-        return create_error_text("Code expired. Request a new one.", outputs=2)
+-
+-    pending["attempts"] += 1
+-
+-    if pending["attempts"] > MAX_ATTEMPTS:
+-        PENDING_CHANGES.pop(user["user_id"], None)
+-        return create_error_text("Too many attempts. Request a new code.",
+-                                 outputs=2)
+-
+-    new_email = pending["email"]
+-
+-    if not hmac.compare_digest(pending["code_hash"],
+-                               hash_code(new_email, entered_value)):
+-        return create_error_text("Incorrect code.", outputs=2)
++    new_email, error = check_code(f"email:{user['user_id']}", entered_value)
++    if error:
++        return create_error_text(error, outputs=2)
+ 
+     query = userQueries(db)
+ 
+@@ -162,13 +138,11 @@ def handle_email_pin(n_clicks, entered_value):
+     try:
+         query.update_email(user_id=user["user_id"], email=new_email)
+     except Exception as e:
+-        return create_error_text(f"Update Unsuccessful: {e}", outputs=2)
++        return create_error_text("Update Unsuccessful", outputs=2)
+ 
+     user_info = list(session["user_info"])
+     user_info[-2] = new_email
+     session["user_info"] = user_info
+ 
+-    PENDING_CHANGES.pop(user["user_id"], None)
+-
+     updated = dmc.Text("Email Updated", c="green", size="sm", ta="center", mt=12)
+     return updated, new_email
+\ No newline at end of file
+diff --git a/pages/profile_sub/password_topic.py b/pages/profile_sub/password_topic.py
+index ea66ed9..695064f 100644
+--- a/pages/profile_sub/password_topic.py
++++ b/pages/profile_sub/password_topic.py
+@@ -49,6 +49,9 @@ def change_password(n_clicks, submit, old_password, new_password_1, new_password
+     if not user:
+         return message("Log in to change your password")
+ 
++    old_password, new_password_1, new_password_2 = (
++        (p or "").strip() for p in (old_password, new_password_1, new_password_2))
++
+     if not all([old_password, new_password_1, new_password_2]):
+         return message("Enter All Fields")
+ 
+diff --git a/pages/reset_code.py b/pages/reset_code.py
+index a7f6d3d..a8f2ce3 100644
+--- a/pages/reset_code.py
++++ b/pages/reset_code.py
+@@ -1,11 +1,12 @@
+-import dash, hmac
++import dash
+ import dash_mantine_components as dmc
+ 
+ from dash import html, Input, Output, callback, State, no_update
+ from utils.helpers import send_reset_digits
+ from flask import session
+ 
+-from utils.helpers import check_email_validity, hash_code
++from utils.helpers import check_email_validity
++from utils.codes import cooldown_left, save_code, check_code
+ from queries.query_connection import db
+ from queries.users import userQueries
+ from visual.components import create_paper, create_time_interval
+@@ -16,7 +17,7 @@ from visual.inputs import (
+     create_text_input
+ )
+ 
+-DIGITS_SIZE = 4
++DIGITS_SIZE = 6
+ 
+ dash.register_page(__name__, path="/reset_code", name="Reset Code")
+ 
+@@ -28,7 +29,7 @@ def layout():
+         dmc.Center(dmc.Text(id="countdown_text")),
+         html.Br(),
+         dmc.Center(
+-            create_pin_input("pin_input")
++            create_pin_input("pin_input", length=DIGITS_SIZE)
+         ),
+         html.Br(),
+         dmc.Group(
+@@ -86,10 +87,15 @@ def send_code(n_clicks, user_email):
+     if not check_email_validity(user_email):
+          return "Invalid Email", no_update, no_update
+ 
++    user_email = user_email.strip().lower()
+     result = query.get_user_info_by_email(user_email)
+     if not result:
+          return "Email is not registered", no_update, no_update
+ 
++    key = f"reset:{user_email}"
++    if wait := cooldown_left(key):
++        return f"Wait {wait} seconds before requesting another code", no_update, no_update
++
+     code = send_reset_digits(DIGITS_SIZE, user_email, result[0])
+ 
+     if not code:
+@@ -97,7 +103,7 @@ def send_code(n_clicks, user_email):
+     else:
+         session.pop("verified_email", None)
+         session["reset_email"] = user_email
+-        session["code_hash"] = hash_code(user_email, code)
++        save_code(key, user_email, code)
+         return "", 0, False
+ 
+ 
+@@ -119,15 +125,13 @@ def handle_pin(n_clicks, entered_value):
+         return no_update, "Entered code is incomplete"
+ 
+     email = session.get("reset_email")
+-    code_hash = session.get("code_hash")
+-
+-    if not email or not code_hash:
++    if not email:
+         return no_update, "Please request a code first"
+ 
+-    if not hmac.compare_digest(code_hash, hash_code(email, entered_value)):
+-        return no_update, "Incorrect code."
++    email, error = check_code(f"reset:{email}", entered_value)
++    if error:
++        return no_update, error
+ 
+-    session.pop("code_hash", None)
+     session["verified_email"] = email
+ 
+-    return "/reset_password", ""
+\ No newline at end of file
++    return "/reset_password", ""
+diff --git a/pages/reset_password.py b/pages/reset_password.py
+index 10850e8..888bc2a 100644
+--- a/pages/reset_password.py
++++ b/pages/reset_password.py
+@@ -46,14 +46,17 @@ def handle_login(n_clicks, password, password_verify):
+     if not n_clicks:
+         return no_update, no_update
+ 
+-    if not check_email_validity(email):
+-         return no_update, "Invalid Email"
++    if not email:
++        return no_update, "Verify your email first"
+ 
+     result= query.get_user_info_by_email(email)
+ 
+     if not result:
+         return no_update, "Unregistered Email"
+ 
++    password = (password or "").strip()
++    password_verify = (password_verify or "").strip()
++
+     if not all([password, password_verify]):
+         return no_update, "Enter All Fields"
+ 
+diff --git a/pages/time_patterns_sub/quarters_trend_topic.py b/pages/time_patterns_sub/quarters_trend_topic.py
+index 1d87d03..58407b0 100644
+--- a/pages/time_patterns_sub/quarters_trend_topic.py
++++ b/pages/time_patterns_sub/quarters_trend_topic.py
+@@ -57,7 +57,7 @@ def quarters_trend_layout():
+         id=YEAR_ID,
+         text="Year",
+         options=years,
+-        value=max(years),
++        value=max(years, default=None),
+         size=4
+     )
+ 
+@@ -184,7 +184,7 @@ def update_graph(year, chosen):
+     prevent_initial_call=True
+ )
+ def download_quarter_trend_csv(_, year, chosen):
+-    main_df, _, _, _, _ = quarters_trend_result(chosen, year)
++    main_df, *_ = quarters_trend_result(chosen, year)
+ 
+     return dcc.send_data_frame(
+         main_df.to_csv,
+diff --git a/pages/time_patterns_sub/years_trend_topic.py b/pages/time_patterns_sub/years_trend_topic.py
+index 6a2e044..744ff83 100644
+--- a/pages/time_patterns_sub/years_trend_topic.py
++++ b/pages/time_patterns_sub/years_trend_topic.py
+@@ -170,7 +170,7 @@ def update_graph(chosen):
+     prevent_initial_call=True
+ )
+ def download_year_trend_csv(_, chosen):
+-    main_df, _, _, _, _ = years_trend_result(chosen)
++    main_df, *_ = years_trend_result(chosen)
+ 
+     return dcc.send_data_frame(
+         main_df.to_csv,
+diff --git a/pages/upload.py b/pages/upload.py
+index 8a37371..71bfc32 100644
+--- a/pages/upload.py
++++ b/pages/upload.py
+@@ -1,4 +1,4 @@
+-import dash, base64
++import dash, base64, logging
+ import dash_mantine_components as dmc
+ 
+ from dash import html, callback, Input, Output, State, no_update
+@@ -68,15 +68,16 @@ def save_file(contents, filename):
+     if not user:
+         return "/login", no_update
+ 
+-    result = contents.split(",", 1)
+-    html_text = base64.b64decode(result[-1]).decode("utf-8", errors="replace")
+-
+-    parser = HTML_Parser(StringIO(html_text), db, user[-1])
+-
+-    history_list = parser.html_parser()
+-    videos_list =  [video[1:] for video in history_list]
+-
+-    HTML_Processor(history_list, videos_list, db, user[-1])
++    try:
++        html_text = base64.b64decode(contents.split(",", 1)[-1]).decode("utf-8", errors="replace")
++        history_list = HTML_Parser(StringIO(html_text), db, user[-1]).html_parser()
++        if not history_list:
++            return no_update, "No watch history found. Upload watch-history.html from Google Takeout (English)."
++        HTML_Processor(history_list, db, user[-1])
++        logging.info("upload processed: %d events", len(history_list))
++    except Exception:
++        logging.exception("upload failed")
++        return no_update, "Could not process the file. Please try again."
+ 
+     session["has_uploaded"] = True
+     return "/", "File has been processed"
+diff --git a/pytest.ini b/pytest.ini
+new file mode 100644
+index 0000000..c7b23ec
+--- /dev/null
++++ b/pytest.ini
+@@ -0,0 +1,3 @@
++[pytest]
++pythonpath = .
++testpaths = tests
+diff --git a/queries/activity_queries.py b/queries/activity_queries.py
+index 3aca62f..8ad7830 100644
+--- a/queries/activity_queries.py
++++ b/queries/activity_queries.py
+@@ -1,4 +1,5 @@
+ import numpy as np
++from datetime import timedelta
+ from .base_queries import BaseQueries
+ class ActivityQueries:
+     def __init__(self, db, user_id):
+@@ -127,16 +128,23 @@ class ActivityQueries:
+ 
+         chosen = 'video_category' if category_or_type == 'Category' else 'video_type'
+ 
++        # divide by the calendar days of each kind between the first and last matching event
++        first, last = self.con.execute(
++            f"SELECT CAST(MIN(time_stamp) AS DATE), CAST(MAX(time_stamp) AS DATE) FROM watch_history {time_query}", params
++        ).fetchone()
++        weekdays = int(np.busday_count(first, last + timedelta(days=1))) if first else 0
++        weekends = (last - first).days + 1 - weekdays if first else 0
++
+         sql_define_days = f"""
+             select
+                 {chosen},
+-                round(sum(case when day_type = 'weekday' then avg else 0 end)) as weekday_avg,
+-                round(sum(case when day_type = 'weekend' then avg else 0 end)) as weekend_avg
++                round(sum(case when day_type = 'weekday' then avg else 0 end), 2) as weekday_avg,
++                round(sum(case when day_type = 'weekend' then avg else 0 end), 2) as weekend_avg
+             from (
+                     select
+                         day_type,
+                         {chosen},
+-                        round(count(*) / (case when day_type = 'weekday' then 5 else 2 end), 2) as avg
++                        round(count(*) / (case when day_type = 'weekday' then ? else ? end), 2) as avg
+                     from (
+                             select
+                                 *,
+@@ -152,11 +160,11 @@ class ActivityQueries:
+             group by {chosen}
+         """
+ 
+-        df = self.con.execute(sql_define_days, params).df().rename(columns = {'video_type' : 'Type', "video_category" : 'Category',  'weekday_avg' : 'Weekday Average', 'weekend_avg' : 'Weekend Average'})
++        df = self.con.execute(sql_define_days, [max(weekdays, 1), max(weekends, 1), *params]).df().rename(columns = {'video_type' : 'Type', "video_category" : 'Category',  'weekday_avg' : 'Weekday Average', 'weekend_avg' : 'Weekend Average'})
+ 
+         chosen = 'Category' if category_or_type == 'Category' else 'Type'
+         temp = df.assign(Difference = df['Weekday Average'] - df['Weekend Average'])
+-        avg_diff = temp["Difference"].abs().mean().round(2)
++        avg_diff = 0.0 if temp.empty else round(float(temp["Difference"].abs().mean()), 2)
+ 
+         temp["abs_diff"] = temp["Difference"].abs().round(2)
+         max_diff = temp[temp["abs_diff"] == temp["abs_diff"].max()][[chosen, "abs_diff"]]
+@@ -170,5 +178,5 @@ class ActivityQueries:
+         return df, df_comp, avg_diff, self.difference_helper(max_diff, chosen), self.difference_helper(min_diff, chosen)
+ 
+     def difference_helper(self, df, chosen):
+-        result = [df["abs_diff"].iloc[0], df[chosen].to_list()]
++        result = [df["abs_diff"].iloc[0] if len(df) else 0, df[chosen].to_list()]
+         return result
+diff --git a/queries/base_queries.py b/queries/base_queries.py
+index 89f1b30..a5281c1 100644
+--- a/queries/base_queries.py
++++ b/queries/base_queries.py
+@@ -1,4 +1,5 @@
+ import numpy as np
++import pandas as pd
+ from nltk.corpus import stopwords
+ from .cache import load_history, update_cache
+ 
+@@ -37,42 +38,41 @@ class BaseQueries:
+     def history_table(self):
+         return load_history(self.db, self.user_id)
+ 
+-    @property
+-    def videos_table(self):
++    def cached_videos(self, video_ids):
+         """
+-        Returns a set of stored ids in the table
++        Returns {video_id: (type, category, length)} for the ids already stored
+         """
+-        sql = "SELECT video_url FROM videos_store"
+-        result = self.con.execute(sql).fetchall()
+-        return set(row[0] for row in result)
++        if not video_ids:
++            return {}
++        sql = """SELECT video_id, video_type, video_category, video_length FROM videos
++                 WHERE list_contains(?, video_id)"""
++        return {row[0]: row[1:] for row in self.con.execute(sql, [video_ids]).fetchall()}
+ 
+     def insert_history(self, history_list):
+         """
+-        Inserts parsed info into database
++        Inserts parsed info into database, ignoring events this user already has
+         """
+-
+-        if len(history_list) != 0:
+-            try:
+-                sql = """INSERT OR IGNORE INTO watch_history (user_id, video_url, video_name, video_type, video_category, video_length, channel_url, channel_name, time_stamp) VALUES (?,?,?,?,?,?,?,?,?)"""
+-                self.con.executemany(sql, history_list)
+-                update_cache(self.user_id)
+-            except Exception as e:
+-                raise e
+-        else:
+-            pass
++        if history_list:
++            self._bulk_insert("watch_history", [
++                "user_id", "video_url", "video_name", "video_type", "video_category", "video_length",
++                "channel_url", "channel_name", "time_stamp", "time_stamp_utc"], history_list)
++            update_cache(self.user_id)
+ 
+     def insert_videos(self, videos_list):
+         """
+-        Inserts parsed info into videos table (should not contain user_id)
++        Caches API results (no user data)
+         """
+-        if len(videos_list) != 0:
+-            try:
+-                sql = """INSERT INTO videos_store (video_url, video_name, video_type, video_category, video_length, channel_url, channel_name, time_stamp) VALUES (?,?,?,?,?,?,?,?)"""
+-                self.con.executemany(sql, videos_list)
+-            except Exception as e:
+-                raise e
+-        else:
+-            pass
++        if videos_list:
++            self._bulk_insert("videos", ["video_id", "video_type", "video_category", "video_length"], videos_list)
++
++    def _bulk_insert(self, table, columns, rows):
++        # table and columns are constants from this class, never user input
++        self.con.register("batch", pd.DataFrame(rows, columns=columns))
++        try:
++            names = ", ".join(columns)
++            self.con.execute(f"INSERT OR IGNORE INTO {table} ({names}) SELECT {names} FROM batch")
++        finally:
++            self.con.unregister("batch")
+ 
+     def date_range_handler(self, lower_range=None, upper_range=None, as_dataframe=False):
+         """
+@@ -91,13 +91,13 @@ class BaseQueries:
+             params.append(lower_range)
+ 
+         if upper_range:
+-            conditions.append("time_stamp <= ?")
++            conditions.append("time_stamp < CAST(? AS DATE) + INTERVAL 1 DAY")
+             params.append(upper_range)
+ 
+         time_query = f"WHERE {' AND '.join(conditions)}"
+ 
+         if as_dataframe:
+-            query = "SELECT * FROM watch_history " + time_query
++            query = "SELECT * EXCLUDE (time_stamp_utc) FROM watch_history " + time_query
+             return self.con.execute(query, params).df().drop(columns = "user_id")
+ 
+         return time_query, params
+diff --git a/queries/cache.py b/queries/cache.py
+index 8a48e7c..1fdba87 100644
+--- a/queries/cache.py
++++ b/queries/cache.py
+@@ -8,7 +8,7 @@ caches = list()
+ @lru_cache(maxsize=8)
+ def load(db, user_id, version):
+     cursor  = db.con.cursor()
+-    sql = "SELECT * FROM watch_history WHERE user_id = ?"
++    sql = "SELECT * EXCLUDE (time_stamp_utc) FROM watch_history WHERE user_id = ?"
+     params = [user_id]
+     return cursor.execute(sql, params).df()
+ 
+diff --git a/queries/overview_queries.py b/queries/overview_queries.py
+index 8875d2c..e4c4c31 100644
+--- a/queries/overview_queries.py
++++ b/queries/overview_queries.py
+@@ -78,6 +78,9 @@ class OverviewQueries:
+         if video_type:
+             df = df[df['video_type'] == video_type]
+ 
++        if df.empty:
++            return pd.DataFrame({'Date': pd.Series(dtype='datetime64[ns]'), 'Total Count': pd.Series(dtype=int)})
++
+         df['Date'] = df['time_stamp'].dt.normalize()
+ 
+         df = df.groupby('Date').size()
+@@ -196,13 +199,10 @@ class OverviewQueries:
+         Total number of unique videos by type
+         """
+ 
+-        df = self.history_table.copy()
+-        result= (
+-            df.drop_duplicates(subset = "video_url")
+-            .groupby("video_type", as_index = False)["historyID"].count()
+-            .rename(columns = {"historyID" : "Count"})
+-        )
+-        return result["Count"].to_list() + [result["Count"].sum()]
++        df = self.history_table.drop_duplicates(subset="video_url")
++        counts = df["video_type"].value_counts()
++        by_type = [int(counts.get(t, 0)) for t in ("reel", "unavailable", "video")]
++        return by_type + [len(df)]
+ 
+     def total_number_days(self):
+         """
+diff --git a/queries/records_queries.py b/queries/records_queries.py
+index f9614a3..2cd9e46 100644
+--- a/queries/records_queries.py
++++ b/queries/records_queries.py
+@@ -55,6 +55,10 @@ class RecordQueries:
+         """
+ 
+         df = self.base.date_range_handler(lower_range, upper_range, as_dataframe=True)
++        if df.empty:
++            empty = pd.DataFrame(columns=['Name', 'Video URL', 'Type', 'Category', 'Channel Name', 'Channel URL', 'Timestamp'])
++            return empty, empty, 0, 0, None
++
+         df = self.base.create_session_groups(df)
+ 
+         result = df[df["group"] == df["group"].value_counts().idxmax()].drop(columns = ['diff_mins', 'group', 'historyID']).sort_values("time_stamp", ascending=True)
+@@ -88,6 +92,9 @@ class RecordQueries:
+         if video_category:
+             df = df[df['video_category'] == video_category]
+ 
++        if df.empty:
++            return 0
++
+         result = df.groupby("group", as_index = False)['historyID'].count()["historyID"].mean().astype("int")
+         return result
+ 
+diff --git a/queries/trends_queries.py b/queries/trends_queries.py
+index 13f1b7c..4178eb6 100644
+--- a/queries/trends_queries.py
++++ b/queries/trends_queries.py
+@@ -276,7 +276,7 @@ class TrendQueries:
+         result["Rank"] = result.groupby("Year-Quarter")["Sub Count"].rank(method="first", ascending=False).astype(int)
+ 
+         year_df = df[df['Year'] == year]
+-        latest_quarter = year_df.sort_values(['Quarter', 'time_stamp'])['Quarter'].iloc[-1]
++        latest_quarter = year_df["Quarter"].max()
+         last_quarter = f"{year} - {latest_quarter}"
+ 
+         highlight = (
+@@ -340,7 +340,7 @@ class TrendQueries:
+ 
+         result["Rank"] = result.groupby("Year")["Sub Count"].rank(method="first", ascending=False).astype(int)
+ 
+-        last_quarter = df[df["ranked"] == 1]["Year"].drop_duplicates()[0]
++        last_quarter = df[df["ranked"] == 1]["Year"].iloc[0]
+         highlight = result[result["Year"] == last_quarter].sort_values("Rank").head(5)[category_or_type]
+ 
+         category_or_type_result = result.groupby(category_or_type, as_index = False)["Sub Count"].sum()\
+diff --git a/queries/users.py b/queries/users.py
+index a0e22b7..d563fa4 100644
+--- a/queries/users.py
++++ b/queries/users.py
+@@ -7,7 +7,7 @@ class userQueries:
+     """
+ 
+     def __init__(self, db):
+-        self.con = db.con
++        self.con = db.con.cursor()
+ 
+     def get_user_info_by_email(self, email):
+         if not email:
+diff --git a/queries/videos_queries.py b/queries/videos_queries.py
+index 287720a..839ef04 100644
+--- a/queries/videos_queries.py
++++ b/queries/videos_queries.py
+@@ -232,9 +232,8 @@ class VideoQueries:
+         """
+         Finds max of total number of videos in each video length
+         """
+-        result =  df[df["video_length"] > 0].groupby("video_length", as_index = False)["video_url"].apply(list)
+-        result["count"] = result["video_url"].apply(lambda x: len(x))
+-
++        result = df[df["video_length"] > 0].groupby("video_length", as_index=False)\
++            .agg(video_url=("video_url", list), count=("video_url", "size"))
+         return result, result["count"].max()
+ 
+     def max_video_length(self):
+diff --git a/requirements.txt b/requirements.txt
+index 80876a2..3d1ba37 100644
+--- a/requirements.txt
++++ b/requirements.txt
+@@ -13,6 +13,7 @@ Flask==3.1.3
+ h11==0.16.0
+ httpcore==1.0.9
+ httpx==0.29.0
++lxml==6.2.1
+ networkx==3.7
+ nltk==3.9.2
+ numpy==2.5.5
+diff --git a/tests/test_fixes.py b/tests/test_fixes.py
+new file mode 100644
+index 0000000..88daadd
+--- /dev/null
++++ b/tests/test_fixes.py
+@@ -0,0 +1,46 @@
++import pytest
++from flask import Flask
++
++from database.database_connection_duckdb import DatabaseDuck
++from main.timestamps import parse_timestamp
++from queries.base_queries import BaseQueries
++from utils import codes
++
++
++@pytest.mark.parametrize("text, local, utc", [
++    ("2 Jan 2026, 19:40:32 ULAT", "2026-01-02 19:40:32", "2026-01-02 11:40:32"),
++    ("Jan 2, 2026, 7:40:32\u202fPM GMT+08:00", "2026-01-02 19:40:32", "2026-01-02 11:40:32"),
++    ("2 Jul 2026, 12:40:32 BST", "2026-07-02 12:40:32", "2026-07-02 11:40:32"),
++    ("Jan 2, 2026, 7:40:32 PM", "2026-01-02 19:40:32", "2026-01-02 19:40:32"),
++])
++def test_timestamps(text, local, utc):
++    assert parse_timestamp(text) == (local, utc)
++
++
++def test_date_range_includes_last_day(tmp_path):
++    db = DatabaseDuck(str(tmp_path / "t.duckdb"))
++    stamp = "2026-01-31 23:00:00"
++    queries = BaseQueries(db, 1)
++    queries.insert_history([(1, "u", "n", "video", "Music", 5, "c", "c", stamp, stamp)])
++    assert len(queries.date_range_handler("2026-01-01", "2026-01-31", as_dataframe=True)) == 1
++
++
++def test_code_is_limited_to_five_attempts():
++    app = Flask(__name__)
++    app.secret_key = "test"
++    with app.app_context():
++        codes.save_code("k", "a@b.co", "123456")
++        assert codes.cooldown_left("k") > 0
++        for _ in range(5):
++            assert codes.check_code("k", "000000") == (None, "Incorrect code.")
++        assert codes.check_code("k", "123456")[0] is None
++
++
++def test_bulk_insert_ignores_duplicates_within_one_upload(tmp_path):
++    db = DatabaseDuck(str(tmp_path / "t.duckdb"))
++    stamp = "2026-01-31 23:00:00"
++    row = (1, "u", "n", "video", "Music", 5, "c", "c", stamp, stamp)
++    queries = BaseQueries(db, 1)
++    queries.insert_history([row, row])
++    queries.insert_history([row])
++    assert db.con.execute("SELECT count(*) FROM watch_history").fetchone()[0] == 1
+diff --git a/tests/test_ingestion.py b/tests/test_ingestion.py
+new file mode 100644
+index 0000000..0e6bfad
+--- /dev/null
++++ b/tests/test_ingestion.py
+@@ -0,0 +1,50 @@
++import pytest
++
++from database.database_connection_duckdb import DatabaseDuck
++from main.html_parser import HTML_Parser
++from main.html_processor import HTML_Processor
++from main.requests import Requests
++
++
++@pytest.fixture
++def api_calls(monkeypatch):
++    calls = []
++
++    async def fake(self, ids):
++        calls.extend(ids)
++        return {i: [300, "27"] for i in ids if i != "gone"}
++
++    monkeypatch.setattr(Requests, "find_duration_video", fake)
++    return calls
++
++
++def upload(db, user_id, events):
++    html = "".join(
++        '<div class="outer-cell mdl-cell mdl-cell--12-col mdl-shadow--2dp">'
++        '<div class="content-cell mdl-cell mdl-cell--6-col mdl-typography--body-1">'
++        f'<a href="https://www.youtube.com/watch?v={video}">t</a><a href="c">ch</a><br>{day} Jan 2026, 10:00:00</div></div>'
++        for video, day in events
++    )
++    HTML_Processor(HTML_Parser(html, db, user_id).html_parser(), db, user_id)
++    return db.con.execute("SELECT count(*) FROM watch_history WHERE user_id = ?", [user_id]).fetchone()[0]
++
++
++def test_reupload_keeps_rewatches_without_duplicates(tmp_path, api_calls):
++    db = DatabaseDuck(str(tmp_path / "t.duckdb"))
++    assert upload(db, 1, [("a", 1)]) == 1
++    newer = [("a", 1), ("a", 5), ("b", 6)]
++    assert upload(db, 1, newer) == 3
++    assert upload(db, 1, newer) == 3
++    assert api_calls == ["a", "b"]
++
++
++def test_second_user_gets_full_history(tmp_path, api_calls):
++    db = DatabaseDuck(str(tmp_path / "t.duckdb"))
++    events = [("a", 1), ("gone", 2)]
++    assert upload(db, 1, events) == 2
++    assert upload(db, 2, events) == 2
++
++
++@pytest.mark.parametrize("text, seconds", [("PT5M", 300), ("P1DT2H", 93600), ("P0D", None), ("bad", None)])
++def test_duration(text, seconds):
++    assert Requests().duration_converter(text) == seconds
+diff --git a/utils/codes.py b/utils/codes.py
+new file mode 100644
+index 0000000..369a503
+--- /dev/null
++++ b/utils/codes.py
+@@ -0,0 +1,44 @@
++"""
++Server-side verification codes with expiry, attempt limit and resend cooldown.
++Kept in memory, so it assumes a single app process.
++"""
++import hmac, threading, time
++from utils.helpers import hash_code
++
++LIFETIME, COOLDOWN, MAX_ATTEMPTS = 600, 60, 5
++_pending = {}
++_lock = threading.Lock()  # stops parallel guesses slipping past the attempt limit
++
++
++def cooldown_left(key):
++    entry = _pending.get(key)
++    return max(0, int(COOLDOWN - (time.time() - entry["sent"]))) if entry else 0
++
++
++def save_code(key, email, code):
++    _pending[key] = {"email": email, "hash": hash_code(email, code), "sent": time.time(), "attempts": 0}
++
++
++def check_code(key, code):
++    """
++    Returns (email, None) on success, otherwise (None, error message)
++    """
++    with _lock:
++        return _check(key, code)
++
++
++def _check(key, code):
++    entry = _pending.get(key)
++    if not entry:
++        return None, "Please request a code first"
++    if time.time() - entry["sent"] > LIFETIME:
++        return None, "Code expired. Request a new one."
++    if entry["attempts"] >= MAX_ATTEMPTS:
++        return None, "Too many attempts. Request a new code."
++
++    entry["attempts"] += 1
++    if not hmac.compare_digest(entry["hash"], hash_code(entry["email"], code)):
++        return None, "Incorrect code."
++
++    _pending.pop(key)
++    return entry["email"], None
+diff --git a/utils/helpers.py b/utils/helpers.py
+index 603b414..40e51a3 100644
+--- a/utils/helpers.py
++++ b/utils/helpers.py
+@@ -1,4 +1,4 @@
+-import random, re, hmac
++import re, hmac, secrets
+ import pandas as pd
+ from decouple import config
+ from flask import  current_app
+@@ -34,7 +34,7 @@ def check_email_validity(email):
+     """
+     regex = r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,7}"
+ 
+-    if re.fullmatch(regex, email):
++    if re.fullmatch(regex, email or ""):
+         return True
+     return False
+ 
+@@ -47,6 +47,7 @@ def check_password_safety(password):
+     letters and special characters (!$@%))
+     """
+ 
++    password = password or ""
+     if len(password) >= 8 and re.search(r"\d", password) and re.search(r"[A-Za-z]", password) and re.search(r"[!$@%]", password):
+         return True
+     else:
+@@ -60,7 +61,7 @@ def generate_random_digits(digits_size):
+     """
+     digits_string = ''
+     for i in range(digits_size):
+-        number = random.randint(0, 9)
++        number = secrets.randbelow(10)
+         digits_string+=str(number)
+ 
+     return digits_string
+diff --git a/visual/advanced_graphs.py b/visual/advanced_graphs.py
+index 03d15e7..32741b6 100644
+--- a/visual/advanced_graphs.py
++++ b/visual/advanced_graphs.py
+@@ -55,7 +55,7 @@ def create_tree_map_graph(df, constant, layer_list, value, color, hover_value=No
+         color=color, hover_data=hover_value if hover_value else [],
+         custom_data=[custom_col] if custom_col else None,
+         color_continuous_scale=scale,
+-        color_continuous_midpoint=np.average(df[color], weights=df[value]),
++        color_continuous_midpoint=np.average(df[color], weights=df[value]) if df[value].sum() else 0,
+     )
+     fig.update_traces(
+         marker=dict(cornerradius=0, line=dict(width=0)),
+@@ -111,6 +111,8 @@ def create_calendar_heatmap_graph(df, date, value, colorscale="Blues", zmid=None
+ 
+     s = df.set_index(pd.to_datetime(df[date]))[value]
+     years = sorted(s.index.year.unique())
++    if not years:
++        return polish_graph(go.Figure(), grid=None)
+ 
+     fig = make_subplots(
+         rows=len(years),
