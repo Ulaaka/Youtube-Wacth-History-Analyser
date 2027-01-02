@@ -71,8 +71,12 @@ def save_file(contents, filename):
     result = contents.split(",", 1)
     html_text = base64.b64decode(result[-1]).decode("utf-8", errors="replace")
 
-    parser = HTML_Parser(StringIO(html_text), user[-1])
-    HTML_Processor(parser.history_list, db, user[-1])
+    parser = HTML_Parser(StringIO(html_text), db, user[-1])
+
+    history_list = parser.html_parser()
+    videos_list =  [video[1:] for video in history_list]
+
+    HTML_Processor(history_list, videos_list, db, user[-1])
 
     session["has_uploaded"] = True
     return "/", "File has been processed"
