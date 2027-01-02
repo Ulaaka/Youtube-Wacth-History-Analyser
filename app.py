@@ -24,7 +24,6 @@ app = dash.Dash(
 
 server = app.server
 server.secret_key = config("SECRET_KEY")
-app.server.secret_key = config("GOOGLE_CLIENT_SECRET")
 app.server.register_blueprint(social_auth)
 
 
@@ -155,4 +154,4 @@ app.clientside_callback(
 )
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8050, debug=True, use_reloader=False)
+    app.run(host="0.0.0.0", port=8050, debug=False, use_reloader=False)

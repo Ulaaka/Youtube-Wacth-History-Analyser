@@ -39,12 +39,9 @@ class BaseQueries:
 
     @property
     def videos_table(self):
-        """
-        Returns a set of stored ids in the table
-        """
-        sql = "SELECT video_url FROM videos_store"
+        sql = "SELECT video_url, video_type, video_category, video_length FROM videos_store"
         result = self.con.execute(sql).fetchall()
-        return set(row[0] for row in result)
+        return {row[0]: row[1:] for row in result}
 
     def insert_history(self, history_list):
         """
@@ -65,6 +62,10 @@ class BaseQueries:
         """
         Inserts parsed info into videos table (should not contain user_id)
         """
+        # store each video only once
+        stored = self.videos_table
+        videos_list = list({video[0]: video for video in videos_list if video[0] not in stored}.values())
+
         if len(videos_list) != 0:
             try:
                 sql = """INSERT INTO videos_store (video_url, video_name, video_type, video_category, video_length, channel_url, channel_name, time_stamp) VALUES (?,?,?,?,?,?,?,?)"""

@@ -1,4 +1,4 @@
-import main.requests as requests, asyncio, aiohttp, re
+import requests, asyncio, aiohttp, re, ssl, certifi
 from decouple import config
 
 class Requests:
@@ -29,7 +29,11 @@ class Requests:
         """
         sem = asyncio.Semaphore(10)
 
-        async with aiohttp.ClientSession() as session:
+        # use certifi's certificates, as Python may not find the system ones
+        ssl_context = ssl.create_default_context(cafile=certifi.where())
+        connector = aiohttp.TCPConnector(ssl=ssl_context)
+
+        async with aiohttp.ClientSession(connector=connector) as session:
 
             async def fetch_one(chunk):
                 params = {

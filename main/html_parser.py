@@ -81,28 +81,19 @@ class HTML_Parser:
     def section_parsing(self, section, request):
         result_list = self.extract_info(section)
 
-        # skip previously processed videos by checking video url
-        filtered = []
-        id_list = []
+        id_list = [video[0][-11:] for video in result_list if video[0] not in self.videos_table]
+        duration_list = asyncio.run(request.find_duration_video(id_list))
 
         for video in result_list:
-            if video[0] not in self.videos_table:
-                filtered.append(video)
-                id_list.append(video[0][-11:])
-
-        result_list = filtered
-
-        # catch processed videos from here
-        duration_list = asyncio.run(request.find_duration_video(id_list))
-        key_set = set(duration_list.keys())
-        for idx, i in enumerate(id_list):
-            if i in key_set:
-                video_type = self.define_type(duration_list[i][0])
-                video_length = np.round(((duration_list[i][0]) / 60) * 2) / 2
-                video_category = self.category_mapper(duration_list[i][1])
-                result_list[idx][2:2] = [video_type, video_category, video_length]
+            url, video_id = video[0], video[0][-11:]
+            if url in self.videos_table:
+                video[2:2] = self.videos_table[url]
+            elif video_id in duration_list:
+                seconds, category_id = duration_list[video_id]
+                video_length = np.round((seconds / 60) * 2) / 2
+                video[2:2] = [self.define_type(seconds), self.category_mapper(category_id), video_length]
             else:
-                result_list[idx][2:2] = ["unavailable", "unavailable", -1]
+                video[2:2] = ["unavailable", "unavailable", -1]
 
         return tuple(result_list)
 
