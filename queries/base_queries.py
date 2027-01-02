@@ -37,13 +37,36 @@ class BaseQueries:
     def history_table(self):
         return load_history(self.db, self.user_id)
 
+    @property
+    def videos_table(self):
+        """
+        Returns a set of stored ids in the table
+        """
+        sql = "SELECT video_url FROM videos_store"
+        result = self.con.execute(sql).fetchall()
+        return set(row[0] for row in result)
+
     def insert_history(self, history_list):
         """
         Inserts parsed info into database
         """
-        sql = """INSERT OR IGNORE INTO watch_history (user_id, video_url, video_name, video_type, video_category, video_length, channel_url, channel_name, time_stamp) VALUES (?,?,?,?,?,?,?,?,?)"""
-        self.con.executemany(sql, history_list)
-        update_cache(self.user_id)
+
+        if len(history_list) != 0:
+            sql = """INSERT OR IGNORE INTO watch_history (user_id, video_url, video_name, video_type, video_category, video_length, channel_url, channel_name, time_stamp) VALUES (?,?,?,?,?,?,?,?,?)"""
+            self.con.executemany(sql, history_list)
+            update_cache(self.user_id)
+        else:
+            pass
+
+    def insert_videos(self, videos_list):
+        """
+        Inserts parsed info into videos table (should not contain user_id)
+        """
+        if len(videos_list) != 0:
+            sql = """INSERT INTO videos_store (video_url, video_name, video_type, video_category, video_length, channel_url, channel_name, time_stamp) VALUES (?,?,?,?,?,?,?,?)"""
+            self.con.executemany(sql, videos_list)
+        else:
+            pass
 
     def date_range_handler(self, lower_range=None, upper_range=None, as_dataframe=False):
         """
