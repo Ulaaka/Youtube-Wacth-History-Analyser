@@ -4,7 +4,7 @@ import numpy as np
 from bs4 import BeautifulSoup
 from main.requests import Requests
 from queries.base_queries import BaseQueries
-from concurrent.futures import ThreadPoolExecutor
+
 category_mapping = {
     '1': 'Film & Animation', 
     '2': 'Autos & Vehicles',
@@ -62,7 +62,7 @@ class HTML_Parser:
     def __init__(self, html_text, db, user_id):
         self.soup = BeautifulSoup(html_text, "lxml")
         self.user_id = user_id
-        self.stored_videos = BaseQueries(db, user_id).stored_videos
+        self.videos_table = BaseQueries(db, user_id).videos_table
 
     def html_parser(self):
         request = Requests()
@@ -79,27 +79,23 @@ class HTML_Parser:
         return history_list
 
     def section_parsing(self, section, request):
-        rows = self.extract_info(section)
+        result_list = self.extract_info(section)
 
-        new_ids = list({v[0][-11:] for v in rows if v[0] not in self.stored_videos})
-        found = asyncio.run(request.find_duration_video(new_ids)) if new_ids else {}
+        id_list = [video[0][-11:] for video in result_list if video[0] not in self.videos_table]
+        duration_list = asyncio.run(request.find_duration_video(id_list))
 
-        for video in rows:
-            link = video[0]
-            video_id = link[-11:]
-
-            if link in self.stored_videos:
-                details = self.stored_videos[link]
-
-            elif video_id in found:
-                seconds = found[video_id][0]
-                category = found[video_id][1]
-                details = [self.define_type(seconds), self.category_mapper(category), np.round(seconds / 60 * 2) / 2]
+        for video in result_list:
+            url, video_id = video[0], video[0][-11:]
+            if url in self.videos_table:
+                video[2:2] = self.videos_table[url]
+            elif video_id in duration_list:
+                seconds, category_id = duration_list[video_id]
+                video_length = np.round((seconds / 60) * 2) / 2
+                video[2:2] = [self.define_type(seconds), self.category_mapper(category_id), video_length]
             else:
-                details = ["unavailable", "unavailable", -1]
-            video[2:2] = details
+                video[2:2] = ["unavailable", "unavailable", -1]
 
-        return tuple(rows)
+        return tuple(result_list)
 
     def extract_info(self, section_list):
         return_list = []
