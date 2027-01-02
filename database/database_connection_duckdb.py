@@ -41,6 +41,14 @@ class DatabaseDuck:
                 UNIQUE (video_url, time_stamp)
         )
         """)
+        self.con.execute("""
+        CREATE INDEX IF NOT EXISTS video_index
+        ON watch_history (video_name)
+        """)
+        self.con.execute("""
+        CREATE INDEX IF NOT EXISTS channel_date_index
+        ON watch_history (channel_name, time_stamp)
+        """)
 
         # create table which stores videos
         self.con.execute("CREATE SEQUENCE IF NOT EXISTS seq_storeID START 1")
